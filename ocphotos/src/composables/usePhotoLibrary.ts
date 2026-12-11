@@ -181,6 +181,16 @@ export function usePhotoLibrary() {
         }
       })
       if (!res.ok) throw new Error(`${path} -> ${res.status}`)
+      // Un host sin la ruta publicada responde el index.html del SPA con un
+      // 200, y el fallo salía como "Unexpected token '<'": sin pista de qué
+      // falta ni de dónde mirarlo.
+      const contentType = res.headers?.get('content-type') ?? ''
+      if (contentType.includes('text/html')) {
+        throw new Error(
+          'The photos backend is not reachable at /ocphotos-api: the server answered with an HTML page. ' +
+            'Publish /ocphotos-api/ to ocapps (https://github.com/gnacho/ocapps/blob/main/deploy/README.md).'
+        )
+      }
       return res
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') {

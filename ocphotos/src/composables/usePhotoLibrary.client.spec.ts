@@ -34,6 +34,15 @@ const response = (body: unknown, ok = true, status = 200) =>
 const blobResponse = (size: number) =>
   ({ ok: true, status: 200, blob: () => Promise.resolve({ size, type: 'image/jpeg' }) }) as unknown as Response
 
+// Lo que devuelve un host sin la ruta publicada: el index.html del SPA con un 200.
+const htmlResponse = () =>
+  ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'text/html; charset=utf-8' },
+    json: () => Promise.reject(new SyntaxError("Unexpected token '<'"))
+  }) as unknown as Response
+
 const asset = (over: Record<string, unknown> = {}) => ({
   id: 1,
   path: '/photos/a.jpg',
@@ -117,6 +126,13 @@ describe('usePhotoLibrary API client', () => {
     expect(urls()[0]).toBe('/ocphotos-api/api/assets/9/archive')
     expect(initOf(0).method).toBe('POST')
     expect(bodyOf(0)).toEqual({ archived: true })
+  })
+
+  it('names the missing proxy route instead of surfacing the JSON parse error', async () => {
+    fetchMock.mockResolvedValueOnce(htmlResponse())
+    const lib = await load()
+
+    await expect(lib.fetchTags()).rejects.toThrow('photos backend is not reachable at /ocphotos-api')
   })
 
   it('flips the favorite flag locally and persists the new value', async () => {
