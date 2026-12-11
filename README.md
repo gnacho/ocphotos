@@ -145,9 +145,13 @@ Quick reference for the proxy:
 location /ocphotos-api/ {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_pass http://127.0.0.1:8096;
+    proxy_pass http://127.0.0.1:8077;
 }
 ```
+
+`8077` is the default listener (`OCAPPS_LISTEN_ADDR` in `/etc/ocapps/env`). The
+route passes the prefix unchanged: ocapps answers under `/ocphotos-api/api/`, so
+`proxy_pass` must not carry a trailing path.
 
 ## Mobile app (Android)
 
