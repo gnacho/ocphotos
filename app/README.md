@@ -61,14 +61,14 @@ Sirve `dist/` como estático en **su propio host** y proxea `/api/` al servicio:
 
 ```
 location /api/ {
-  proxy_pass http://<servicio>:8096/ocphotos-api/api/;
+  proxy_pass http://<servicio>:8077/ocphotos-api/api/;
   proxy_set_header Host $host;
   proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
 
 En Nginx Proxy Manager la misma idea se monta como un *custom location* con la
-ruta `/api/` y el destino `http://<servicio>:8096/ocphotos-api/api/`.
+ruta `/api/` y el destino `http://<servicio>:8077/ocphotos-api/api/`.
 
 **No la sirvas desde el host de OpenCloud.** Ahí `/api/*` no llega al servicio:
 cae en el respaldo del SPA y responde un 200 con el `index.html` de OpenCloud. La

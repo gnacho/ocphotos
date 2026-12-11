@@ -178,7 +178,7 @@ from `/api/` to the service, which answers under `/ocphotos-api/api/`:
 
 ```
 location /api/ {
-  proxy_pass http://<service>:8096/ocphotos-api/api/;
+  proxy_pass http://<service>:8077/ocphotos-api/api/;
   proxy_set_header Host $host;
   proxy_set_header X-Forwarded-Proto $scheme;
 }
