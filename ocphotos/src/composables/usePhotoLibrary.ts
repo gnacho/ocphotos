@@ -156,6 +156,99 @@ const state = {
 const previews = ref<Record<string, string>>({})
 const originals = ref<Record<string, string>>({})
 
+// Los blob URLs se quedan en memoria hasta que se revocan, y estos dos caches son
+// de módulo: antes no se revocaba ninguno, así que una pestaña abierta acumulaba
+// una miniatura por foto vista y un fichero entero por original abierto hasta
+// quedarse sin memoria (issue #172). Ahora cada cache tiene su techo y se vacía
+// por orden de último uso.
+const PREVIEW_BUDGET_BYTES = 256 * 1024 * 1024
+const ORIGINALS_KEPT = 3
+// Peticiones de miniatura en vuelo a la vez. Por encima del límite de conexiones
+// del navegador, el resto esperaba en cola consumiendo su propio límite de tiempo
+// y acababa cancelado sin haber salido nunca (issue #173).
+const MAX_PARALLEL_THUMBS = 6
+
+const previewBytes = new Map<string, number>()
+let previewTotal = 0
+const originalOrder: string[] = []
+// Deduplicación de peticiones de miniatura: es de módulo porque el cache también
+// lo es, y dos vistas montadas a la vez pedían la misma clave por separado.
+const inFlight = new Map<string, Promise<string>>()
+
+/** Marca la clave como recién usada (la última en salir del cache). */
+const touchPreview = (key: string): void => {
+  const bytes = previewBytes.get(key)
+  if (bytes === undefined) return
+  previewBytes.delete(key)
+  previewBytes.set(key, bytes)
+}
+
+const dropPreview = (key: string): void => {
+  const url = previews.value[key]
+  if (url) URL.revokeObjectURL(url)
+  previewTotal -= previewBytes.get(key) ?? 0
+  previewBytes.delete(key)
+  delete previews.value[key]
+}
+
+/** Revoca las miniaturas menos usadas hasta volver por debajo del presupuesto. */
+const trimPreviews = (): void => {
+  while (previewTotal > PREVIEW_BUDGET_BYTES) {
+    const oldest = previewBytes.keys().next()
+    if (oldest.done) break
+    dropPreview(oldest.value)
+  }
+}
+
+const rememberOriginal = (key: string): void => {
+  originalOrder.push(key)
+  while (originalOrder.length > ORIGINALS_KEPT) {
+    const stale = originalOrder.shift()
+    if (!stale) break
+    const url = originals.value[stale]
+    if (url) URL.revokeObjectURL(url)
+    delete originals.value[stale]
+  }
+}
+
+let activeThumbs = 0
+const thumbQueue: (() => void)[] = []
+
+/**
+ * Reserva un hueco de descarga. El límite de tiempo de `api()` arranca al llamar,
+ * así que las peticiones se encolan AQUÍ y no en el navegador: de otro modo
+ * agotaban el tiempo esperando turno y la celda se quedaba en blanco para siempre.
+ */
+const acquireThumbSlot = (): Promise<void> => {
+  if (activeThumbs < MAX_PARALLEL_THUMBS) {
+    activeThumbs++
+    return Promise.resolve()
+  }
+  return new Promise((resolve) => {
+    thumbQueue.push(() => {
+      activeThumbs++
+      resolve()
+    })
+  })
+}
+
+const releaseThumbSlot = (): void => {
+  activeThumbs--
+  thumbQueue.shift()?.()
+}
+
+/** Revoca todo lo cacheado. Pensado para el cierre de sesión y para los tests. */
+export function releaseBlobCaches(): void {
+  for (const key of [...previewBytes.keys()]) dropPreview(key)
+  for (const key of Object.keys(previews.value)) dropPreview(key)
+  for (const [key, url] of Object.entries(originals.value)) {
+    if (url) URL.revokeObjectURL(url)
+    delete originals.value[key]
+  }
+  originalOrder.length = 0
+  previewTotal = 0
+}
+
 export function usePhotoLibrary() {
   const authStore = useAuthStore()
 
@@ -401,8 +494,6 @@ export function usePhotoLibrary() {
       }))
   })
 
-  const inFlight = new Map<string, Promise<string>>()
-
   /**
    * Miniatura del backend (decodifica HEIC/HEIF). Devuelve un blob URL.
    *
@@ -413,21 +504,33 @@ export function usePhotoLibrary() {
    */
   const ensurePreview = (p: Photo, size = 400): Promise<string> => {
     const key = `${p.id}|${size}`
-    if (previews.value[key]) return Promise.resolve(previews.value[key])
+    if (previews.value[key]) {
+      touchPreview(key)
+      return Promise.resolve(previews.value[key])
+    }
     const pending = inFlight.get(key)
     if (pending) return pending
 
     const load = async (): Promise<string> => {
       for (let attempt = 0; attempt < 2; attempt++) {
+        // La espera del reintento va fuera del hueco: antes se quedaba dentro y
+        // bloqueaba una descarga ajena durante 1,2 s.
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 1200))
+        await acquireThumbSlot()
         try {
           const res = await api(`/api/assets/${p.id}/thumb?w=${size}`)
           const blob = await res.blob()
           if (!blob.size) return ''
           const url = URL.createObjectURL(blob)
           previews.value[key] = url
+          previewBytes.set(key, blob.size)
+          previewTotal += blob.size
+          trimPreviews()
           return url
         } catch {
-          if (attempt === 0) await new Promise((r) => setTimeout(r, 1200))
+          /* reintento en la siguiente vuelta */
+        } finally {
+          releaseThumbSlot()
         }
       }
       return ''
@@ -454,6 +557,9 @@ export function usePhotoLibrary() {
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       originals.value[key] = url
+      // Un original son megas, a veces cientos en un vídeo: se guardan los pocos
+      // que el visor puede necesitar al moverse y el resto se revoca (issue #172).
+      rememberOriginal(key)
       return url
     } catch {
       return ''
