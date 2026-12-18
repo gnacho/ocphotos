@@ -265,10 +265,18 @@ export function usePhotoLibrary() {
    * la vista en "Cargando…" para siempre: sin rejilla, sin scroll y sin ningún
    * error que lo explique.
    */
-  const api = async (path: string, init?: RequestInit): Promise<Response> => {
+  const api = async (
+    path: string,
+    init?: RequestInit,
+    opts: { timeoutMs?: number } = {}
+  ): Promise<Response> => {
     const token = authStore.accessToken
     const ctl = new AbortController()
-    const timer = setTimeout(() => ctl.abort(), 20000)
+    // 20 s es el tope de una llamada de API, no de bajarse un original: un vídeo
+    // de 300 MB por una línea lenta tarda más y se abortaba a media descarga sin
+    // decir nada. Esas rutas piden `timeoutMs: 0` y van sin reloj (issue #177).
+    const timeoutMs = opts.timeoutMs ?? 20000
+    const timer = timeoutMs > 0 ? setTimeout(() => ctl.abort(), timeoutMs) : null
     try {
       const res = await fetch(`${SERVICE_BASE}${path}`, {
         ...init,
@@ -295,11 +303,11 @@ export function usePhotoLibrary() {
       return res
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') {
-        throw new Error(`${path} -> sin respuesta del servidor (20 s)`)
+        throw new Error(`${path} -> sin respuesta del servidor (${Math.round(timeoutMs / 1000)} s)`)
       }
       throw e
     } finally {
-      clearTimeout(timer)
+      if (timer !== null) clearTimeout(timer)
     }
   }
 
@@ -556,22 +564,23 @@ export function usePhotoLibrary() {
     return json.url ?? ''
   }
 
-  /** Original (o vídeo) del backend, como blob URL. */
+  /**
+   * Original (o vídeo) del backend, como blob URL. Lanza si no se puede traer:
+   * devolvía '' y quien llamaba no distinguía "no hay" de "ha fallado", así que
+   * la descarga de un original grande no hacía nada y nadie decía por qué
+   * (issue #177).
+   */
   const ensureOriginal = async (p: Photo): Promise<string> => {
     const key = `o${p.id}`
     if (originals.value[key]) return originals.value[key]
-    try {
-      const res = await api(`/api/assets/${p.id}/original`)
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      originals.value[key] = url
-      // Un original son megas, a veces cientos en un vídeo: se guardan los pocos
-      // que el visor puede necesitar al moverse y el resto se revoca (issue #172).
-      rememberOriginal(key)
-      return url
-    } catch {
-      return ''
-    }
+    const res = await api(`/api/assets/${p.id}/original`, undefined, { timeoutMs: 0 })
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    originals.value[key] = url
+    // Un original son megas, a veces cientos en un vídeo: se guardan los pocos
+    // que el visor puede necesitar al moverse y el resto se revoca (issue #172).
+    rememberOriginal(key)
+    return url
   }
 
   const toggleFavorite = async (p: Photo): Promise<void> => {
@@ -762,8 +771,12 @@ export function usePhotoLibrary() {
       const res = await api(`/api/assets/resolve?${q.toString()}`)
       const json = (await res.json()) as { asset?: ApiAsset }
       return json.asset ? toPhoto(json.asset) : null
-    } catch {
-      return null
+    } catch (e) {
+      // Un 404 es "no está en la biblioteca". Un 500, un corte de red o el abort
+      // por tiempo son "no se ha podido comprobar", y mostrarlos como un 404
+      // hacía diagnosticar como borrada una foto que existe (issue #178).
+      if (errorMessage(e).endsWith('-> 404')) return null
+      throw e
     }
   }
 

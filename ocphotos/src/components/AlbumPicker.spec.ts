@@ -9,7 +9,15 @@ const library = vi.hoisted(() => ({
   addToAlbum: vi.fn()
 }))
 
-vi.mock('../composables/usePhotoLibrary', () => ({ usePhotoLibrary: () => library }))
+vi.mock('../composables/usePhotoLibrary', () => ({
+  usePhotoLibrary: () => library,
+  errorMessage: (e: unknown) => (e as { message?: string } | null)?.message ?? String(e)
+}))
+
+vi.mock('vue3-gettext', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue3-gettext')>()
+  return { ...actual, useGettext: () => ({ $gettext: (message: string) => message }) }
+})
 
 function mountPicker(assetId = 7) {
   return mount(AlbumPicker as unknown as Component, {
@@ -126,13 +134,21 @@ describe('AlbumPicker', () => {
     expect(wrapper.emitted('close')).toHaveLength(2)
   })
 
-  it('survives a failed album listing and keeps the dialog usable', async () => {
+  it('tells a failed album listing apart from having no albums', async () => {
     library.fetchAlbums.mockRejectedValue(new Error('500'))
     const wrapper = mountPicker()
     await flush()
 
-    expect(wrapper.text()).toContain('No albums yet')
+    expect(wrapper.text()).toContain('The albums could not be loaded.')
+    expect(wrapper.text()).not.toContain('No albums yet')
+    expect(wrapper.find('.ap-error').text()).toContain('500')
     expect(wrapper.find('.ap-x').exists()).toBe(true)
+
+    library.fetchAlbums.mockResolvedValue([{ id: 2, name: 'Summer', count: 1 }])
+    await wrapper.find('.ap-retry').trigger('click')
+    await flush()
+    expect(wrapper.findAll('.ap-item')).toHaveLength(1)
+    expect(wrapper.find('.ap-error').exists()).toBe(false)
   })
 
   it('stays open when adding to an album fails', async () => {
@@ -147,6 +163,7 @@ describe('AlbumPicker', () => {
 
     expect(wrapper.emitted('added')).toBeUndefined()
     expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.find('.ap-error').text()).toContain('409')
   })
 
   it('stays open when creating the album fails', async () => {
@@ -160,5 +177,34 @@ describe('AlbumPicker', () => {
 
     expect(library.addToAlbum).not.toHaveBeenCalled()
     expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.find('.ap-error').text()).toContain('500')
+    // El nombre sigue escrito: reintentar no obliga a teclearlo otra vez.
+    expect((wrapper.find('.ap-input').element as HTMLInputElement).value).toBe('Trip')
+  })
+
+  it('does not create a second album when only the add failed', async () => {
+    library.createAlbum.mockResolvedValue(9)
+    library.addToAlbum.mockRejectedValue(new Error('409'))
+    library.fetchAlbums.mockResolvedValue([])
+    const wrapper = mountPicker(7)
+    await flush()
+
+    await wrapper.find('.ap-input').setValue('Trip')
+    await wrapper.find('form').trigger('submit')
+    library.fetchAlbums.mockResolvedValue([{ id: 9, name: 'Trip', count: 0 }])
+    await flush()
+
+    expect(wrapper.find('.ap-error').text()).toContain('The album was created')
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    // El álbum ya existe y queda seleccionado: "Add" reintenta sobre él en vez
+    // de crear otro con el mismo nombre.
+    library.addToAlbum.mockResolvedValue(undefined)
+    await wrapper.find('.ap-btn-primary').trigger('click')
+    await flush()
+
+    expect(library.createAlbum).toHaveBeenCalledTimes(1)
+    expect(library.addToAlbum).toHaveBeenLastCalledWith(9, [7])
+    expect(wrapper.emitted('added')).toHaveLength(1)
   })
 })

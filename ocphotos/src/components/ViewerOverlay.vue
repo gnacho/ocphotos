@@ -54,6 +54,13 @@
       </form>
     </div>
 
+    <!-- Un favorito, un archivado o una descarga que fallan se veían igual que
+         si hubieran funcionado: ahora el fallo se dice (issue #178). -->
+    <div v-if="notice" class="viewer-notice" role="alert">
+      <span class="viewer-notice-text" v-text="notice" />
+      <button class="viewer-notice-x" :aria-label="$gettext('Dismiss')" @click="notice = null">×</button>
+    </div>
+
     <album-picker v-if="pickerOpen && current" :asset-id="current.id" @close="pickerOpen = false" />
 
     <photo-details-panel v-if="detailsOpen && current" :photo="current" @close="detailsOpen = false" />
@@ -62,7 +69,8 @@
 
 <script lang="ts">
 import { computed, defineComponent, nextTick, onMounted, onUnmounted, PropType, ref, watch } from 'vue'
-import { usePhotoLibrary, Photo } from '../composables/usePhotoLibrary'
+import { useGettext } from 'vue3-gettext'
+import { usePhotoLibrary, errorMessage, Photo } from '../composables/usePhotoLibrary'
 import AlbumPicker from './AlbumPicker.vue'
 import PhotoDetailsPanel from './PhotoDetailsPanel.vue'
 
@@ -83,6 +91,7 @@ export default defineComponent({
   },
   emits: ['close', 'navigate'],
   setup(props, { emit }) {
+    const { $gettext } = useGettext()
     const { toggleFavorite, assetTags, addTag, removeTag, setArchived, videoUrl } = usePhotoLibrary()
     const root = ref<HTMLElement | null>(null)
     const src = ref('')
@@ -92,12 +101,23 @@ export default defineComponent({
     const detailsOpen = ref(false)
     const tags = ref<string[]>([])
     const newTag = ref('')
+    const notice = ref<string | null>(null)
 
     const current = computed(() => props.photos[props.index])
 
+    /** Deja el fallo a la vista con el motivo detrás (issue #178). */
+    const report = (what: string, e: unknown): void => {
+      notice.value = `${what}: ${errorMessage(e)}`
+    }
+
     const loadTags = async () => {
       if (!current.value) return
-      tags.value = await assetTags(current.value.id)
+      try {
+        tags.value = await assetTags(current.value.id)
+      } catch (e) {
+        tags.value = []
+        report($gettext('Could not load the tags'), e)
+      }
     }
     const toggleTags = async () => {
       tagsOpen.value = !tagsOpen.value
@@ -106,13 +126,24 @@ export default defineComponent({
     const submitTag = async () => {
       const t = newTag.value.trim()
       if (!t || !current.value) return
-      await addTag(current.value.id, t)
+      try {
+        await addTag(current.value.id, t)
+      } catch (e) {
+        // El texto se queda escrito: si se borrase, reintentar sería teclearlo otra vez.
+        report($gettext('Could not add the tag'), e)
+        return
+      }
       newTag.value = ''
       await loadTags()
     }
     const dropTag = async (t: string) => {
       if (!current.value) return
-      await removeTag(current.value.id, t)
+      try {
+        await removeTag(current.value.id, t)
+      } catch (e) {
+        report($gettext('Could not remove the tag'), e)
+        return
+      }
       await loadTags()
     }
 
@@ -155,26 +186,45 @@ export default defineComponent({
     const archive = async () => {
       const p = current.value
       if (!p) return
-      await setArchived(p.id, true)
+      try {
+        await setArchived(p.id, true)
+      } catch (e) {
+        // Cerrar aquí daría la foto por archivada cuando sigue donde estaba.
+        report($gettext('Could not archive the photo'), e)
+        return
+      }
       emit('close')
     }
 
     const onFavorite = async () => {
       const p = current.value
-      if (p) await toggleFavorite(p)
+      if (!p) return
+      try {
+        await toggleFavorite(p)
+      } catch (e) {
+        report($gettext('Could not save the favorite'), e)
+      }
     }
 
     const download = async () => {
       const p = current.value
       if (!p) return
-      const url = await props.ensureOriginal(p)
-      if (!url) return
-      const a = document.createElement('a')
-      a.href = url
-      a.download = p.name
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
+      try {
+        // La ruta firmada sirve cualquier original con Range (se añadió para el
+        // <video>), así que el navegador se lo baja a disco con su propia barra
+        // de progreso, sin pasar el fichero entero por la memoria de la pestaña.
+        // Si el backend no la da, se cae al blob de `ensureOriginal` (issue #177).
+        const url = (await videoUrl(p).catch(() => '')) || (await props.ensureOriginal(p))
+        if (!url) throw new Error($gettext('the server did not return the file'))
+        const a = document.createElement('a')
+        a.href = url
+        a.download = p.name
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+      } catch (e) {
+        report($gettext('Could not download the photo'), e)
+      }
     }
 
     // Un modal abierto o un campo de texto con el foco se quedan las teclas: sin
@@ -200,7 +250,7 @@ export default defineComponent({
     }
     onMounted(() => window.addEventListener('keydown', onKey))
     onUnmounted(() => window.removeEventListener('keydown', onKey))
-    return { root, current, src, videoEl, caption, download, onFavorite, archive, pickerOpen, tagsOpen, detailsOpen, tags, newTag, toggleTags, submitTag, dropTag }
+    return { root, current, src, videoEl, caption, download, onFavorite, archive, pickerOpen, tagsOpen, detailsOpen, tags, newTag, notice, toggleTags, submitTag, dropTag }
   }
 })
 </script>
@@ -242,6 +292,12 @@ export default defineComponent({
   padding: 5px 10px; border-radius: 8px; font-size: 0.85rem; min-width: 160px;
   border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(0, 0, 0, 0.4); color: #fff;
 }
+.viewer-notice {
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+  background: rgba(186, 26, 26, 0.9); color: #fff; font-size: 0.85rem;
+}
+.viewer-notice-text { flex: 1; }
+.viewer-notice-x { border: 0; background: none; color: #fff; cursor: pointer; font-size: 1.1rem; line-height: 1; }
 .viewer-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 8px 8px; }
 .viewer-media { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
 .viewer-loading { color: #aaa; font-size: 0.85rem; }

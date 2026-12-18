@@ -6,8 +6,16 @@
         <button class="ap-x" :aria-label="$gettext('Close')" @click="$emit('close')">×</button>
       </header>
 
+      <!-- Un /api/albums caído pintaba "No albums yet", igual que no tener
+           ninguno, y cada fallo de escritura cerraba el modal mudo (issue #178). -->
+      <p v-if="error" class="ap-error" role="alert" v-text="error" />
+
       <div class="ap-list">
-        <p v-if="albums.length === 0" class="ap-note" v-text="$gettext('No albums yet')" />
+        <p v-if="loadFailed" class="ap-note">
+          <span v-text="$gettext('The albums could not be loaded.')" />
+          <button class="ap-retry" @click="load" v-text="$gettext('Retry')" />
+        </p>
+        <p v-else-if="albums.length === 0" class="ap-note" v-text="$gettext('No albums yet')" />
         <button
           v-for="a in albums"
           :key="a.id"
@@ -34,7 +42,8 @@
 
 <script lang="ts">
 import { defineComponent, onMounted, ref } from 'vue'
-import { usePhotoLibrary, Album } from '../composables/usePhotoLibrary'
+import { useGettext } from 'vue3-gettext'
+import { usePhotoLibrary, errorMessage, Album } from '../composables/usePhotoLibrary'
 
 export default defineComponent({
   name: 'AlbumPicker',
@@ -43,20 +52,35 @@ export default defineComponent({
   },
   emits: ['close', 'added'],
   setup(props, { emit }) {
+    const { $gettext } = useGettext()
     const { fetchAlbums, createAlbum, addToAlbum } = usePhotoLibrary()
     const albums = ref<Album[]>([])
     const selected = ref<number | null>(null)
     const newName = ref('')
+    const error = ref<string | null>(null)
+    const loadFailed = ref(false)
 
-    onMounted(async () => {
-      albums.value = await fetchAlbums().catch(() => [] as Album[])
-    })
+    const load = async () => {
+      error.value = null
+      try {
+        albums.value = await fetchAlbums()
+        loadFailed.value = false
+      } catch (e) {
+        albums.value = []
+        loadFailed.value = true
+        error.value = errorMessage(e)
+      }
+    }
+
+    onMounted(load)
 
     const add = async () => {
       if (!selected.value) return
+      error.value = null
       try {
         await addToAlbum(selected.value, [props.assetId])
-      } catch {
+      } catch (e) {
+        error.value = `${$gettext('Could not add the photo to the album')}: ${errorMessage(e)}`
         return
       }
       emit('added')
@@ -66,18 +90,33 @@ export default defineComponent({
     const createAndAdd = async () => {
       const name = newName.value.trim()
       if (!name) return
+      error.value = null
+      let id: number
       try {
-        const id = await createAlbum(name)
-        newName.value = ''
-        await addToAlbum(id, [props.assetId])
-      } catch {
+        id = await createAlbum(name)
+      } catch (e) {
+        error.value = `${$gettext('Could not create the album')}: ${errorMessage(e)}`
         return
       }
+      try {
+        await addToAlbum(id, [props.assetId])
+      } catch (e) {
+        // El álbum YA está creado: antes se vaciaba el nombre y no se decía
+        // nada, así que al reintentar se creaba un segundo álbum igual. Ahora se
+        // deja seleccionado el que existe para que "Add" reintente sobre él.
+        // Primero la recarga (vacía el aviso) y después el mensaje, o el refresco
+        // de la lista se llevaría por delante la explicación del fallo.
+        await load()
+        error.value = `${$gettext('The album was created, but the photo could not be added')}: ${errorMessage(e)}`
+        selected.value = id
+        return
+      }
+      newName.value = ''
       emit('added')
       emit('close')
     }
 
-    return { albums, selected, newName, add, createAndAdd }
+    return { albums, selected, newName, error, loadFailed, load, add, createAndAdd }
   }
 })
 </script>
@@ -98,6 +137,11 @@ export default defineComponent({
 .ap-x { border: 0; background: none; font-size: 1.4rem; line-height: 1; cursor: pointer; color: inherit; }
 .ap-list { flex: 1; overflow-y: auto; padding: 6px 8px; min-height: 120px; }
 .ap-note { color: var(--oc-role-on-surface-variant, #40484c); text-align: center; padding: 16px; }
+.ap-error {
+  margin: 0; padding: 10px 16px; font-size: 0.85rem;
+  background: var(--oc-role-error-container, #ffdad6); color: var(--oc-role-on-error-container, #410002);
+}
+.ap-retry { margin-left: 8px; border: 0; background: none; cursor: pointer; color: var(--oc-role-primary, #00677f); text-decoration: underline; }
 .ap-item {
   display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 9px 10px;
   border: 0; border-radius: 8px; cursor: pointer; text-align: left; background: none; color: inherit; font-size: 0.9rem;

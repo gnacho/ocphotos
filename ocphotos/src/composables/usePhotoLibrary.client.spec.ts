@@ -423,7 +423,13 @@ describe('usePhotoLibrary API client', () => {
     const lib = await load()
 
     expect(await lib.ensurePreview(photo({ id: 3 }), 400)).toBe('')
-    expect(await lib.ensureOriginal(photo({ id: 3 }))).toBe('')
+  })
+
+  it('throws when an original cannot be fetched so the caller can say why', async () => {
+    fetchMock.mockResolvedValue(response({}, false, 500))
+    const lib = await load()
+
+    await expect(lib.ensureOriginal(photo({ id: 3 }))).rejects.toThrow('/api/assets/3/original -> 500')
   })
 
   it('caches originals per photo', async () => {
