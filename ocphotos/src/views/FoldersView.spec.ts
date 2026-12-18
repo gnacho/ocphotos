@@ -233,7 +233,24 @@ describe('FoldersView', () => {
     await flush()
     const select = withSpaces.find('.folders-space')
     expect(select.exists()).toBe(true)
-    expect(select.findAll('option')).toHaveLength(3)
+    // Una opción por espacio y ninguna más: /api/spaces ya incluye el personal, y
+    // antes se le añadía una entrada sintética que lo duplicaba (issue #181).
+    const options = select.findAll('option')
+    expect(options).toHaveLength(2)
+    expect(options.map((o) => o.text())).toEqual(['Personal (12)', 'Familia (4)'])
+    // El personal conserva el value '' porque es lo que el backend entiende.
+    expect(options.map((o) => o.attributes('value'))).toEqual(['', 'k1'])
+  })
+
+  it('starts on the only space of a user without a personal space', async () => {
+    state.fetchSpaces.mockResolvedValue([{ id: 'k1', name: 'Familia', type: 'project', count: 4 }])
+    const wrapper = mountView()
+    await flush()
+
+    // Antes arrancaba en el personal vacío y, al haber un solo espacio, el selector
+    // no se pintaba y no había forma de llegar al único con fotos (issue #181).
+    expect(state.fetchFolder).toHaveBeenCalledWith('', 'k1')
+    expect(wrapper.find('.folders-crumb').text()).toBe('Familia')
   })
 
   it('lists the folders of the selected space and names it in the breadcrumb', async () => {
