@@ -147,6 +147,36 @@ describe('ViewerOverlay', () => {
     expect(wrapper.emitted('navigate')).toEqual([[1]])
   })
 
+  it('leaves the arrows to an open modal and closes it with Escape before the viewer', async () => {
+    const { wrapper } = mountViewer([photo({ id: 1 }), photo({ id: 2 })], 0)
+
+    await wrapper.find('.viewer-btn[aria-label="Add to album"]').trigger('click')
+    expect(wrapper.findComponent({ name: 'AlbumPicker' }).exists()).toBe(true)
+
+    // Con el picker abierto las flechas eran del visor, así que escribir el nombre
+    // de un álbum nuevo cambiaba la foto por debajo (issue #175).
+    key('ArrowRight')
+    await nextTick()
+    expect(wrapper.emitted('navigate')).toBeUndefined()
+
+    key('Escape')
+    await nextTick()
+    expect(wrapper.findComponent({ name: 'AlbumPicker' }).exists()).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('leaves the arrows to a focused text field', async () => {
+    const { wrapper } = mountViewer([photo({ id: 1 }), photo({ id: 2 })], 0)
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await nextTick()
+
+    expect(wrapper.emitted('navigate')).toBeUndefined()
+    input.remove()
+  })
+
   it('closes on Escape, on the close button and on a click on the backdrop', async () => {
     const { wrapper } = mountViewer([photo()])
 
