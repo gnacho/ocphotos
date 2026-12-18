@@ -39,7 +39,7 @@
 
       <div v-if="assets.length" class="folders-grid">
         <button v-for="p in assets" :key="p.id" class="folders-photo" @click="openPhoto(p)">
-          <img :src="thumbSrc(p)" :alt="p.name" loading="lazy" @error="onImgError" />
+          <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
           <span v-if="p.isVideo" class="folders-badge">▶</span>
         </button>
       </div>
@@ -62,12 +62,13 @@
 <script lang="ts">
 import { computed, defineComponent, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { usePhotoLibrary, errorMessage, FolderEntry, Photo, Space } from '../composables/usePhotoLibrary'
+import { usePhotoLibrary, errorMessage, FolderEntry, Photo, Space, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
+import PhotoThumb from '../components/PhotoThumb.vue'
 
 export default defineComponent({
   name: 'FoldersView',
-  components: { ViewerOverlay },
+  components: { ViewerOverlay, PhotoThumb },
   setup() {
     const { fetchFolder, fetchSpaces, ensurePreview, ensureOriginal, previews } = usePhotoLibrary()
 
@@ -111,7 +112,6 @@ export default defineComponent({
         const listing = await fetchFolder(path, space.value)
         folders.value = listing.folders
         assets.value = listing.assets
-        for (const p of assets.value) void ensurePreview(p, 400)
       } catch (e) {
         error.value = errorMessage(e)
       } finally {
@@ -133,11 +133,8 @@ export default defineComponent({
       viewerIndex.value = assets.value.indexOf(p)
     }
 
-    const onImgError = (e: Event) => {
-      const el = e.target as HTMLImageElement
-      el.style.opacity = '0.15'
-      el.onerror = null
-    }
+    /** Cada celda pide su miniatura al acercarse a la pantalla (issue #173). */
+    const loadThumb = (p: ThumbTarget): void => void ensurePreview(p, 400)
 
     onMounted(async () => {
       try {
@@ -153,7 +150,7 @@ export default defineComponent({
 
     return {
       loading, error, folders, assets, segments, viewerList, viewerIndex,
-      thumbSrc, go, openPhoto, onImgError, ensurePreview, ensureOriginal,
+      thumbSrc, go, openPhoto, loadThumb, ensurePreview, ensureOriginal,
       spaces, space, spaceOptions, onSpaceChange, rootLabel
     }
   }

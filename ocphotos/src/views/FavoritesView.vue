@@ -12,7 +12,7 @@
     <div v-else class="fav-scroll">
       <div class="fav-grid">
         <button v-for="(p, i) in photos" :key="p.id" class="fav-cell" @click="openViewer(i)">
-          <img :src="thumbSrc(p)" :alt="p.name" loading="lazy" @error="onImgError" />
+          <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
           <span v-if="p.isVideo" class="fav-video-badge">▶</span>
         </button>
       </div>
@@ -31,14 +31,15 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, onMounted, ref, watch } from 'vue'
+import { computed, defineComponent, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { usePhotoLibrary, errorMessage, Photo } from '../composables/usePhotoLibrary'
+import { usePhotoLibrary, errorMessage, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
+import PhotoThumb from '../components/PhotoThumb.vue'
 
 export default defineComponent({
   name: 'FavoritesView',
-  components: { ViewerOverlay },
+  components: { ViewerOverlay, PhotoThumb },
   setup() {
     const { $gettext } = useGettext()
     const { fetchFavorites, ensurePreview, ensureOriginal, previews } = usePhotoLibrary()
@@ -56,19 +57,8 @@ export default defineComponent({
       viewerIndex.value = i
     }
 
-    watch(
-      photos,
-      (list) => {
-        for (const p of list) void ensurePreview(p, 400)
-      },
-      { immediate: true }
-    )
-
-    const onImgError = (e: Event) => {
-      const el = e.target as HTMLImageElement
-      el.style.opacity = '0.15'
-      el.onerror = null
-    }
+    /** Cada celda pide su miniatura al acercarse a la pantalla (issue #173). */
+    const loadThumb = (p: ThumbTarget): void => void ensurePreview(p, 400)
 
     onMounted(async () => {
       try {
@@ -80,7 +70,7 @@ export default defineComponent({
       }
     })
 
-    return { loading, error, photos, itemsLabel, viewerList, viewerIndex, openViewer, thumbSrc, onImgError, ensurePreview, ensureOriginal }
+    return { loading, error, photos, itemsLabel, viewerList, viewerIndex, openViewer, thumbSrc, loadThumb, ensurePreview, ensureOriginal }
   }
 })
 </script>

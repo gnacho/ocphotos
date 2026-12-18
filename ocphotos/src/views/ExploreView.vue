@@ -35,7 +35,7 @@
       <div v-else-if="searched && results.length === 0" class="explore-note" v-text="$gettext('No results')" />
       <div v-else-if="results.length" class="explore-grid">
         <button v-for="p in results" :key="p.id" class="explore-cell" @click="open(p)">
-          <img :src="thumbSrc(p)" :alt="p.name" loading="lazy" @error="onImgError" />
+          <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
           <span v-if="p.isVideo" class="explore-badge">▶</span>
         </button>
       </div>
@@ -55,12 +55,13 @@
 
 <script lang="ts">
 import { defineComponent, ref } from 'vue'
-import { usePhotoLibrary, errorMessage, Photo } from '../composables/usePhotoLibrary'
+import { usePhotoLibrary, errorMessage, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
+import PhotoThumb from '../components/PhotoThumb.vue'
 
 export default defineComponent({
   name: 'ExploreView',
-  components: { ViewerOverlay },
+  components: { ViewerOverlay, PhotoThumb },
   setup() {
     const { searchAssets, ensurePreview, ensureOriginal, previews } = usePhotoLibrary()
     const query = ref('')
@@ -81,7 +82,6 @@ export default defineComponent({
       error.value = null
       try {
         results.value = await searchAssets(q)
-        for (const p of results.value) void ensurePreview(p, 400)
       } catch (e) {
         error.value = errorMessage(e)
         results.value = []
@@ -95,13 +95,10 @@ export default defineComponent({
       viewerIndex.value = results.value.indexOf(p)
     }
 
-    const onImgError = (e: Event) => {
-      const el = e.target as HTMLImageElement
-      el.style.opacity = '0.15'
-      el.onerror = null
-    }
+    /** Cada celda pide su miniatura al acercarse a la pantalla (issue #173). */
+    const loadThumb = (p: ThumbTarget): void => void ensurePreview(p, 400)
 
-    return { query, results, loading, error, searched, runSearch, open, thumbSrc, onImgError, viewerList, viewerIndex, ensurePreview, ensureOriginal }
+    return { query, results, loading, error, searched, runSearch, open, thumbSrc, loadThumb, viewerList, viewerIndex, ensurePreview, ensureOriginal }
   }
 })
 </script>
