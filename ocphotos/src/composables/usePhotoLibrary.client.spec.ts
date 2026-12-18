@@ -74,6 +74,7 @@ const photo = (over: Record<string, unknown> = {}) => ({
 describe('usePhotoLibrary API client', () => {
   let fetchMock: ReturnType<typeof vi.fn>
   let created: number
+  let revoked: string[]
 
   beforeEach(() => {
     vi.resetModules()
@@ -83,10 +84,18 @@ describe('usePhotoLibrary API client', () => {
     fetchMock = vi.fn()
     created = 0
     vi.stubGlobal('fetch', fetchMock)
+    revoked = []
     Object.defineProperty(URL, 'createObjectURL', {
       configurable: true,
       writable: true,
       value: vi.fn(() => `blob:${++created}`)
+    })
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((url: string) => {
+        revoked.push(url)
+      })
     })
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
   })
@@ -427,6 +436,87 @@ describe('usePhotoLibrary API client', () => {
     expect(first).toBe('blob:1')
     expect(second).toBe('blob:1')
     expect(urls()).toEqual(['/ocphotos-api/api/assets/8/original'])
+  })
+
+  // Issue #172: los blob URLs no se revocaban nunca, así que una pestaña abierta
+  // acumulaba una miniatura por foto vista hasta quedarse sin memoria.
+  it('revokes the least recently used preview when the budget is exceeded', async () => {
+    fetchMock.mockResolvedValue(blobResponse(100 * 1024 * 1024))
+    const lib = await load()
+
+    const first = await lib.ensurePreview(photo({ id: 1 }), 400)
+    const second = await lib.ensurePreview(photo({ id: 2 }), 400)
+    // Acierto de cache: marca la primera como la más reciente.
+    expect(await lib.ensurePreview(photo({ id: 1 }), 400)).toBe(first)
+    await lib.ensurePreview(photo({ id: 3 }), 400)
+
+    expect(revoked).toEqual([second])
+    // La revocada ya no está cacheada: se vuelve a pedir al backend.
+    await lib.ensurePreview(photo({ id: 2 }), 400)
+    expect(urls()).toEqual([
+      '/ocphotos-api/api/assets/1/thumb?w=400',
+      '/ocphotos-api/api/assets/2/thumb?w=400',
+      '/ocphotos-api/api/assets/3/thumb?w=400',
+      '/ocphotos-api/api/assets/2/thumb?w=400'
+    ])
+  })
+
+  it('keeps only the last three originals', async () => {
+    fetchMock.mockResolvedValue(blobResponse(4096))
+    const lib = await load()
+
+    const first = await lib.ensureOriginal(photo({ id: 1 }))
+    await lib.ensureOriginal(photo({ id: 2 }))
+    await lib.ensureOriginal(photo({ id: 3 }))
+    expect(revoked).toEqual([])
+
+    await lib.ensureOriginal(photo({ id: 4 }))
+    expect(revoked).toEqual([first])
+  })
+
+  // Issue #173: sin cola, las peticiones por encima del límite de conexiones del
+  // navegador esperaban turno consumiendo su propio límite de tiempo y acababan
+  // canceladas sin haber salido nunca.
+  it('downloads at most six thumbnails at a time', async () => {
+    const gates: Array<() => void> = []
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          gates.push(() => resolve(blobResponse(8)))
+        })
+    )
+    const lib = await load()
+    const tick = () => new Promise((r) => setTimeout(r, 0))
+    const all = Array.from({ length: 9 }, (_, i) => lib.ensurePreview(photo({ id: i + 1 }), 400))
+
+    await tick()
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+
+    gates.shift()?.()
+    await tick()
+    expect(fetchMock).toHaveBeenCalledTimes(7)
+
+    for (let round = 0; round < 12 && gates.length; round++) {
+      while (gates.length) gates.shift()?.()
+      await tick()
+    }
+    expect(await Promise.all(all)).toHaveLength(9)
+    expect(fetchMock).toHaveBeenCalledTimes(9)
+  })
+
+  it('releases every cached blob on demand', async () => {
+    fetchMock.mockResolvedValue(blobResponse(2048))
+    const mod = await import('../composables/usePhotoLibrary')
+    const lib = mod.usePhotoLibrary()
+
+    const thumb = await lib.ensurePreview(photo({ id: 1 }), 400)
+    const original = await lib.ensureOriginal(photo({ id: 1 }))
+    mod.releaseBlobCaches()
+
+    expect([...revoked].sort()).toEqual([thumb, original].sort())
+    // El cache queda vacío: la siguiente miniatura vuelve a pedirse.
+    await lib.ensurePreview(photo({ id: 1 }), 400)
+    expect(urls()).toHaveLength(3)
   })
 
   it('returns the signed video url, or an empty string when missing', async () => {
