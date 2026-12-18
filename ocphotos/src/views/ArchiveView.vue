@@ -13,7 +13,7 @@
       <div class="arch-grid">
         <div v-for="p in photos" :key="p.id" class="arch-cell">
           <button class="arch-photo" @click="openViewer(p)">
-            <img :src="thumbSrc(p)" :alt="p.name" loading="lazy" @error="onImgError" />
+            <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
           </button>
           <button class="arch-restore" :title="$gettext('Unarchive')" @click="unarchive(p)">↩</button>
         </div>
@@ -33,14 +33,15 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, onMounted, ref, watch } from 'vue'
+import { computed, defineComponent, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { usePhotoLibrary, errorMessage, Photo } from '../composables/usePhotoLibrary'
+import { usePhotoLibrary, errorMessage, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
+import PhotoThumb from '../components/PhotoThumb.vue'
 
 export default defineComponent({
   name: 'ArchiveView',
-  components: { ViewerOverlay },
+  components: { ViewerOverlay, PhotoThumb },
   setup() {
     const { $gettext } = useGettext()
     const { fetchArchived, setArchived, ensurePreview, ensureOriginal, previews } = usePhotoLibrary()
@@ -81,19 +82,12 @@ export default defineComponent({
       viewerIndex.value = photos.value.indexOf(p)
     }
 
-    const onImgError = (e: Event) => {
-      const el = e.target as HTMLImageElement
-      el.style.opacity = '0.15'
-      el.onerror = null
-    }
-
-    watch(photos, (list) => {
-      for (const p of list) void ensurePreview(p, 400)
-    }, { immediate: true })
+    /** Cada celda pide su miniatura al acercarse a la pantalla (issue #173). */
+    const loadThumb = (p: ThumbTarget): void => void ensurePreview(p, 400)
 
     onMounted(load)
 
-    return { loading, error, photos, itemsLabel, viewerList, viewerIndex, thumbSrc, unarchive, openViewer, onImgError, ensurePreview, ensureOriginal }
+    return { loading, error, photos, itemsLabel, viewerList, viewerIndex, thumbSrc, unarchive, openViewer, loadThumb, ensurePreview, ensureOriginal }
   }
 })
 </script>

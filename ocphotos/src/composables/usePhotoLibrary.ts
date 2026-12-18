@@ -35,6 +35,14 @@ export interface Photo {
   archived: boolean
 }
 
+/**
+ * Lo único que hace falta para pedir una miniatura. Las portadas de álbum y de
+ * lugar llegan como un id suelto, y antes se disfrazaban de `Photo` con un cast.
+ */
+export interface ThumbTarget {
+  id: number
+}
+
 export interface DayBucket {
   key: string // yyyy-mm-dd
   date: Date
@@ -502,7 +510,7 @@ export function usePhotoLibrary() {
    * vez: en servidores cargados la primera puede cortarse, y el error se
    * tragaba dejando el hueco vacío hasta que algo forzaba la carga.
    */
-  const ensurePreview = (p: Photo, size = 400): Promise<string> => {
+  const ensurePreview = (p: ThumbTarget, size = 400): Promise<string> => {
     const key = `${p.id}|${size}`
     if (previews.value[key]) {
       touchPreview(key)

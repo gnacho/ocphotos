@@ -11,14 +11,14 @@
     <div v-else class="memories-scroll">
       <section v-for="[year, list] in years" :key="year" class="memories-year">
         <button class="memories-hero" @click="openViewer(list, 0)">
-          <img :src="thumbSrc(list[0], 800)" :alt="heroAlt(year)" @error="onImgError" />
+          <photo-thumb :photo="list[0]" :src="thumbSrc(list[0], 800)" :alt="heroAlt(year)" @visible="loadHero" />
           <span class="memories-hero-label">
             {{ yearsAgo(currentYear - year) }} · {{ list.length }}
           </span>
         </button>
         <div class="memories-strip">
           <button v-for="(p, i) in list.slice(1, 9)" :key="p.id" class="memories-thumb" @click="openViewer(list, i + 1)">
-            <img :src="thumbSrc(p, 400)" :alt="p.name" loading="lazy" @error="onImgError" />
+            <photo-thumb :photo="p" :src="thumbSrc(p, 400)" :alt="p.name" @visible="loadThumb" />
           </button>
         </div>
       </section>
@@ -37,14 +37,15 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, onMounted, ref, watch } from 'vue'
+import { computed, defineComponent, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { usePhotoLibrary, errorMessage, Photo } from '../composables/usePhotoLibrary'
+import { usePhotoLibrary, errorMessage, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
+import PhotoThumb from '../components/PhotoThumb.vue'
 
 export default defineComponent({
   name: 'MemoriesView',
-  components: { ViewerOverlay },
+  components: { ViewerOverlay, PhotoThumb },
   setup() {
     const { $gettext } = useGettext()
     const { fetchOnThisDay, ensurePreview, ensureOriginal, previews } = usePhotoLibrary()
@@ -67,22 +68,11 @@ export default defineComponent({
 
     const thumbSrc = (p: Photo, size: number) => previews.value[`${p.id}|${size}`]
 
-    watch(
-      years,
-      (list) => {
-        for (const [, items] of list) {
-          if (items[0]) void ensurePreview(items[0], 800)
-          for (const p of items.slice(1, 9)) void ensurePreview(p, 400)
-        }
-      },
-      { immediate: true }
-    )
-
-    const onImgError = (e: Event) => {
-      const el = e.target as HTMLImageElement
-      el.style.opacity = '0.15'
-      el.onerror = null
-    }
+    // El héroe y la tira piden su imagen al acercarse a la pantalla, cada uno en
+    // el tamaño con el que se dibuja: antes se precargaban todos los años de
+    // golpe, y con muchos aniversarios eso era un 800px por año (issues #173, #174).
+    const loadHero = (p: ThumbTarget): void => void ensurePreview(p, 800)
+    const loadThumb = (p: ThumbTarget): void => void ensurePreview(p, 400)
 
     const viewerList = ref<Photo[] | null>(null)
     const viewerIndex = ref(0)
@@ -101,7 +91,7 @@ export default defineComponent({
       }
     })
 
-    return { loading, error, years, currentYear, yearsAgo, viewerList, viewerIndex, openViewer, thumbSrc, heroAlt, onImgError, ensurePreview, ensureOriginal }
+    return { loading, error, years, currentYear, yearsAgo, viewerList, viewerIndex, openViewer, thumbSrc, heroAlt, loadHero, loadThumb, ensurePreview, ensureOriginal }
   }
 })
 </script>

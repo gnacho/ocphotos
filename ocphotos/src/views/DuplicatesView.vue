@@ -16,7 +16,7 @@
         <div class="dup-grid">
           <div v-for="p in group" :key="p.id" class="dup-cell">
             <button class="dup-photo" @click="openViewer(group, p)">
-              <img :src="thumbSrc(p)" :alt="p.name" loading="lazy" @error="onImgError" />
+              <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
             </button>
             <button class="dup-arch" :title="$gettext('Archive')" @click="archive(p, gi)">⌦</button>
           </div>
@@ -39,12 +39,13 @@
 <script lang="ts">
 import { computed, defineComponent, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { usePhotoLibrary, errorMessage, Photo } from '../composables/usePhotoLibrary'
+import { usePhotoLibrary, errorMessage, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
+import PhotoThumb from '../components/PhotoThumb.vue'
 
 export default defineComponent({
   name: 'DuplicatesView',
-  components: { ViewerOverlay },
+  components: { ViewerOverlay, PhotoThumb },
   setup() {
     const { $gettext } = useGettext()
     const { fetchDuplicates, setArchived, ensurePreview, ensureOriginal, previews } = usePhotoLibrary()
@@ -65,7 +66,6 @@ export default defineComponent({
         const res = await fetchDuplicates()
         groups.value = res.groups
         pending.value = res.pending
-        for (const g of groups.value) for (const p of g) void ensurePreview(p, 400)
       } catch (e) {
         error.value = errorMessage(e)
       } finally {
@@ -94,15 +94,12 @@ export default defineComponent({
       viewerIndex.value = list.indexOf(p)
     }
 
-    const onImgError = (e: Event) => {
-      const el = e.target as HTMLImageElement
-      el.style.opacity = '0.15'
-      el.onerror = null
-    }
+    /** Cada celda pide su miniatura al acercarse a la pantalla (issue #173). */
+    const loadThumb = (p: ThumbTarget): void => void ensurePreview(p, 400)
 
     onMounted(scan)
 
-    return { loading, error, groups, groupsLabel, groupKey, pending, viewerList, viewerIndex, thumbSrc, scan, archive, openViewer, onImgError, ensurePreview, ensureOriginal }
+    return { loading, error, groups, groupsLabel, groupKey, pending, viewerList, viewerIndex, thumbSrc, scan, archive, openViewer, loadThumb, ensurePreview, ensureOriginal }
   }
 })
 </script>
