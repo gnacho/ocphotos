@@ -93,8 +93,8 @@ describe('MemoriesView', () => {
 
     const sections = wrapper.findAll('.memories-year')
     expect(sections).toHaveLength(2)
-    expect(sections[0].find('.memories-hero img').attributes('alt')).toBe(String(new Date().getFullYear() - 1))
-    expect(sections[1].find('.memories-hero img').attributes('alt')).toBe(String(new Date().getFullYear() - 2))
+    expect(sections[0].find('.memories-hero img').attributes('alt')).toBe(`1 year ago (${new Date().getFullYear() - 1})`)
+    expect(sections[1].find('.memories-hero img').attributes('alt')).toBe(`2 years ago (${new Date().getFullYear() - 2})`)
   })
 
   it('labels each year with how long ago it was and how many photos it has', async () => {
@@ -104,6 +104,20 @@ describe('MemoriesView', () => {
     const labels = wrapper.findAll('.memories-hero-label').map((label) => label.text())
     expect(labels[0]).toBe('1 year ago · 1')
     expect(labels[1]).toBe('2 years ago · 2')
+  })
+
+  it('prefetches the same sizes the template asks for', async () => {
+    state.fetchOnThisDay.mockResolvedValue([photo(1, 1), photo(2, 1)])
+    mountView()
+    await flush()
+
+    // La tira pedía el tamaño 200 y solo se precargaba el 800, así que su clave de
+    // caché nunca existía y las miniaturas salían en blanco (issue #174).
+    const sizes = (state.ensurePreview.mock.calls as unknown as [Photo, number][]).map(([p, size]) => [p.id, size])
+    expect(sizes).toEqual([
+      [1, 800],
+      [2, 400]
+    ])
   })
 
   it('renders the rest of each year as a strip, leaving the hero out', async () => {
@@ -157,7 +171,7 @@ describe('MemoriesView', () => {
   })
 
   it('paints the thumbnails from the preview cache', async () => {
-    state.previews.value = { '3|800': 'blob:hero', '2|200': 'blob:thumb' }
+    state.previews.value = { '3|800': 'blob:hero', '2|400': 'blob:thumb' }
     const wrapper = mountView()
     await flush()
 
