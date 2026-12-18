@@ -260,7 +260,7 @@ describe('TimelineView', () => {
     const wrapper = mountView(lib)
     await flush()
 
-    const item = wrapper.find('.photos-item')
+    const item = wrapper.find('.photos-cell')
     expect(item.attributes('style')).toContain('width: 480px')
     expect(item.attributes('style')).toContain('height: 320px')
   })
@@ -276,7 +276,7 @@ describe('TimelineView', () => {
     await flush()
 
     expect(wrapper.findAll('.photos-row')).toHaveLength(1)
-    const widths = wrapper.findAll('.photos-item').map((item) => {
+    const widths = wrapper.findAll('.photos-cell').map((item) => {
       const match = item.attributes('style')?.match(/width: (-?\d+)px/)
       return Number(match?.[1] ?? 0)
     })
@@ -399,6 +399,24 @@ describe('TimelineView', () => {
     await wrapper.find('.photos-add').trigger('click')
     expect(wrapper.findComponent(PickerStub).attributes('data-asset')).toBe('42')
     expect(wrapper.findComponent(ViewerStub).exists()).toBe(false)
+  })
+
+  it('keeps the add shortcut reachable as a real button outside the cell button', async () => {
+    const a = photo({ id: 42 })
+    const lib = makeLib({
+      photos: [a],
+      months: [month('2024-05', 'May 2024', new Date(2024, 4, 17), [a])]
+    })
+    const wrapper = mountView(lib)
+    await flush()
+
+    const add = wrapper.find('.photos-add')
+    // Era un <span role="button"> dentro del <button> de la celda: HTML inválido
+    // y fuera del alcance del teclado.
+    expect(add.element.tagName).toBe('BUTTON')
+    expect(add.attributes('aria-label')).toBe('Add to album')
+    expect(wrapper.find('.photos-item').findAll('button')).toHaveLength(0)
+    expect(wrapper.find('.photos-item').element.tagName).toBe('BUTTON')
   })
 
   it('marks a thumbnail that fails to load', async () => {

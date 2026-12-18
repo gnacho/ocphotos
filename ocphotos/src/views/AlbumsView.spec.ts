@@ -277,6 +277,16 @@ describe('AlbumsView', () => {
     expect(wrapper.find('.albums-toolbar h1').text()).toBe('Viajes')
   })
 
+  it('names the remove button for a screen reader, not only on hover', async () => {
+    const wrapper = mountView()
+    await flush()
+    await wrapper.findAll('.albums-card')[0].trigger('click')
+    await flush()
+
+    // Solo tenía `title`: un lector de pantalla anunciaba "×" (issue #182).
+    expect(wrapper.findAll('.albums-remove')[0].attributes('aria-label')).toBe('Remove from album')
+  })
+
   it('removes a photo from the album and updates the count', async () => {
     const wrapper = mountView()
     await flush()

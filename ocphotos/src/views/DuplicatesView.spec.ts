@@ -139,6 +139,14 @@ describe('DuplicatesView', () => {
     expect(state.ensurePreview).toHaveBeenCalledWith(photo(5), 400)
   })
 
+  it('names the archive button for a screen reader, not only on hover', async () => {
+    const wrapper = mountView()
+    await flush()
+
+    // Solo tenía `title`: un lector de pantalla anunciaba "⌦" (issue #182).
+    expect(wrapper.findAll('.dup-arch')[0].attributes('aria-label')).toBe('Archive')
+  })
+
   it('archives a photo and leaves the rest of its group', async () => {
     const wrapper = mountView()
     await flush()
