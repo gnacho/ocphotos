@@ -37,7 +37,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, onMounted, ref } from 'vue'
+import { computed, defineComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { usePhotoLibrary, errorMessage, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
@@ -50,11 +50,14 @@ export default defineComponent({
     const { $gettext } = useGettext()
     const { fetchOnThisDay, ensurePreview, ensureOriginal, previews } = usePhotoLibrary()
     const yearsAgo = (n: number) => $gettext(n === 1 ? '%{n} year ago' : '%{n} years ago', { n })
-    const heroAlt = (year: number) => `${yearsAgo(new Date().getFullYear() - year)} (${year})`
+    const heroAlt = (year: number) => `${yearsAgo(currentYear.value - year)} (${year})`
     const loading = ref(true)
     const error = ref<string | null>(null)
     const photos = ref<Photo[]>([])
-    const currentYear = new Date().getFullYear()
+    // Se leía una vez en setup: una pestaña abierta al cruzar el año nuevo
+    // mostraba "hace N años" con un año de desfase. Se refresca en cada carga
+    // (issue #183).
+    const currentYear = ref(new Date().getFullYear())
 
     const years = computed(() => {
       const map = new Map<number, Photo[]>()
@@ -66,7 +69,7 @@ export default defineComponent({
       return [...map.entries()].sort(([a], [b]) => b - a)
     })
 
-    const thumbSrc = (p: Photo, size: number) => previews.value[`${p.id}|${size}`]
+    const thumbSrc = (p: Photo, size: number) => previews.value[`${p.id}|${size}`] ?? ''
 
     // El héroe y la tira piden su imagen al acercarse a la pantalla, cada uno en
     // el tamaño con el que se dibuja: antes se precargaban todos los años de
@@ -81,7 +84,15 @@ export default defineComponent({
       viewerIndex.value = i
     }
 
+    // "Memories" es una pestaña que se queda abierta días. Al volver a ella hay
+    // que releer el año: si no, una pestaña abierta antes de fin de año sigue
+    // diciendo "hace 2 años" de lo que ya son 3 (issue #183).
+    const onVisible = (): void => {
+      if (!document.hidden) currentYear.value = new Date().getFullYear()
+    }
+
     onMounted(async () => {
+      document.addEventListener('visibilitychange', onVisible)
       try {
         photos.value = await fetchOnThisDay()
       } catch (e) {
@@ -90,6 +101,8 @@ export default defineComponent({
         loading.value = false
       }
     })
+
+    onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
 
     return { loading, error, years, currentYear, yearsAgo, viewerList, viewerIndex, openViewer, thumbSrc, heroAlt, loadHero, loadThumb, ensurePreview, ensureOriginal }
   }
