@@ -82,6 +82,7 @@
         <div v-if="tags.length" class="details-chips">
           <span v-for="t in tags" :key="t" class="details-chip" v-text="t" />
         </div>
+        <p v-else-if="tagsFailed" class="details-failed" v-text="$gettext('The tags could not be loaded')" />
         <p v-else class="details-empty" v-text="$gettext('No tags')" />
       </section>
 
@@ -90,6 +91,7 @@
         <ul v-if="albums.length" class="details-list">
           <li v-for="a in albums" :key="a.id" v-text="a.name" />
         </ul>
+        <p v-else-if="albumsFailed" class="details-failed" v-text="$gettext('The albums could not be loaded')" />
         <p v-else class="details-empty" v-text="$gettext('No albums')" />
       </section>
     </div>
@@ -119,17 +121,21 @@ export default defineComponent({
     const { assetTags, albumsOfAsset } = usePhotoLibrary()
     const tags = ref<string[]>([])
     const albums = ref<Album[]>([])
+    const tagsFailed = ref(false)
+    const albumsFailed = ref(false)
 
+    /**
+     * Un fallo de /api/assets/{id}/tags o de /albums se pintaba como "No tags" y
+     * "No albums", indistinguible de no tener ninguno (issue #178).
+     */
     const load = async () => {
       const id = props.photo.id
-      const [t, al] = await Promise.all([
-        assetTags(id).catch(() => [] as string[]),
-        albumsOfAsset(id).catch(() => [] as Album[])
-      ])
-      if (props.photo.id === id) {
-        tags.value = t
-        albums.value = al
-      }
+      const [t, al] = await Promise.allSettled([assetTags(id), albumsOfAsset(id)])
+      if (props.photo.id !== id) return
+      tags.value = t.status === 'fulfilled' ? t.value : []
+      tagsFailed.value = t.status === 'rejected'
+      albums.value = al.status === 'fulfilled' ? al.value : []
+      albumsFailed.value = al.status === 'rejected'
     }
 
     watch(() => props.photo.id, load, { immediate: true })
@@ -151,7 +157,7 @@ export default defineComponent({
 
     const sizeLabel = computed(() => (props.photo.size ? formatSize(props.photo.size) : ''))
 
-    return { tags, albums, date, dimensions, sizeLabel }
+    return { tags, albums, tagsFailed, albumsFailed, date, dimensions, sizeLabel }
   }
 })
 </script>
@@ -190,4 +196,5 @@ export default defineComponent({
 }
 .details-list { margin: 0; padding-left: 18px; font-size: 0.82rem; color: #eee; }
 .details-empty { margin: 0; font-size: 0.82rem; color: #9aa0a6; }
+.details-failed { margin: 0; font-size: 0.82rem; color: #ffb4ab; }
 </style>

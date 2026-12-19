@@ -173,6 +173,13 @@ describe('usePhotoLibrary', () => {
     await expect(lib.resolveFromFiles('personal/Fotos/IMG.jpg')).resolves.toBeNull()
   })
 
+  it('throws when the open-with lookup breaks instead of claiming the photo is gone', async () => {
+    fetchMock.mockResolvedValue(response({}, false, 500))
+    const lib = await load()
+
+    await expect(lib.resolveFromFiles('personal/Fotos/IMG.jpg')).rejects.toThrow('-> 500')
+  })
+
   it('keeps the space of every photo', async () => {
     fetchMock.mockResolvedValue(
       response({ assets: [asset({ spaceId: 'k1', spaceName: 'Familia', spaceType: 'project' })] })

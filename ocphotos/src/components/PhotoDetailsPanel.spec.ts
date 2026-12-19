@@ -9,7 +9,10 @@ const library = vi.hoisted(() => ({
   albumsOfAsset: vi.fn()
 }))
 
-vi.mock('../composables/usePhotoLibrary', () => ({ usePhotoLibrary: () => library }))
+vi.mock('../composables/usePhotoLibrary', () => ({
+  usePhotoLibrary: () => library,
+  errorMessage: (e: unknown) => (e as { message?: string } | null)?.message ?? String(e)
+}))
 
 function photo(over: Partial<Photo> = {}): Photo {
   return {
@@ -177,13 +180,24 @@ describe('PhotoDetailsPanel', () => {
     expect(chipLabels(wrapper)).toEqual(['second'])
   })
 
-  it('falls back to empty states when the lookups fail', async () => {
+  it('tells a failed lookup apart from an empty one', async () => {
     library.assetTags.mockRejectedValue(new Error('500'))
     library.albumsOfAsset.mockRejectedValue(new Error('500'))
     const wrapper = mountPanel(photo())
     await flush()
+    expect(wrapper.text()).toContain('The tags could not be loaded')
+    expect(wrapper.text()).toContain('The albums could not be loaded')
+    expect(wrapper.text()).not.toContain('No tags')
+    expect(wrapper.text()).not.toContain('No albums')
+  })
+
+  it('keeps the empty state for the lookup that did work', async () => {
+    library.assetTags.mockResolvedValue([])
+    library.albumsOfAsset.mockRejectedValue(new Error('500'))
+    const wrapper = mountPanel(photo())
+    await flush()
     expect(wrapper.text()).toContain('No tags')
-    expect(wrapper.text()).toContain('No albums')
+    expect(wrapper.text()).toContain('The albums could not be loaded')
   })
 
   it('emits close when the close button is used', async () => {

@@ -20,12 +20,21 @@
       </oc-button>
     </div>
 
-    <div v-if="error" class="photos-error" v-text="error" />
-    <div v-else-if="!loading && photos.length === 0" class="photos-empty">
+    <!--
+      El error va como aviso encima de la rejilla, no en su lugar: una caída
+      breve de red o un servidor reiniciándose recargan el timeline, y antes eso
+      se llevaba por delante miles de fotos ya cargadas (issue #176).
+    -->
+    <div v-if="error" class="photos-error" role="alert">
+      <span class="photos-error-text" v-text="error" />
+      <oc-button appearance="raw" @click="retry">{{ $gettext('Retry') }}</oc-button>
+    </div>
+
+    <div v-if="!error && !loading && photos.length === 0" class="photos-empty">
       <p v-text="$gettext('No photos yet')" />
     </div>
 
-    <div v-else class="photos-body">
+    <div v-if="photos.length" class="photos-body">
       <div ref="scrollEl" class="photos-scroll">
         <!-- On this day: "hace X años" (como Memories); si no hay de hoy, highlights -->
         <div v-if="onThisDay.length" class="otd-block">
@@ -131,8 +140,11 @@ export default defineComponent({
     const {
       photos, loading, error, months, exhausted, startAt, space,
       init, loadMore, jumpTo, fetchCalendar, fetchHighlights, rescan, previews, ensurePreview, ensureOriginal,
-      startWatching, stopWatching, fetchSpaces, setSpace
+      startWatching, stopWatching, fetchSpaces, setSpace, syncNow
     } = usePhotoLibrary()
+
+    /** Reintento del aviso de error: recarga sin pedir un rescan al servidor. */
+    const retry = (): void => void syncNow(false)
 
     // Espacios con fotos del usuario (personal, proyectos y compartidos). El
     // selector solo aparece si hay más de uno: con un único espacio sobra.
@@ -313,7 +325,7 @@ export default defineComponent({
     return {
       photos, loading, error, months, years, railYears, topYear, startAt, sentinel, scrollEl, onThisDay, otdTitle, jumpToPhoto, albumFor, countLabel,
       viewerList, viewerIndex, openViewer, formatDay, monthName, loadThumb, jumpTo, jumpToYear, jumpToMonth, toggleYear, openYear, dayRows,
-      rescan, thumbSrc, ensurePreview, ensureOriginal, spaces, space, onSpaceChange
+      rescan, retry, thumbSrc, ensurePreview, ensureOriginal, spaces, space, onSpaceChange
     }
   }
 })
@@ -332,7 +344,17 @@ export default defineComponent({
   color: var(--oc-role-on-surface, inherit); background: var(--oc-role-surface, #fff);
   border: 1px solid var(--oc-role-outline-variant, #bfc8cc); border-radius: 6px;
 }
-.photos-error { padding: 16px; color: var(--oc-role-error, #ba1a1a); }
+.photos-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--oc-role-error-container, #ffdad6);
+  color: var(--oc-role-on-error-container, #410002);
+}
+.photos-error-text { flex: 1; }
 .photos-empty {
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   padding: 32px; text-align: center; color: var(--oc-role-on-surface-variant, #40484c);

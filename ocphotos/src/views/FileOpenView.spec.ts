@@ -36,7 +36,8 @@ vi.mock('../composables/usePhotoLibrary', () => ({
     resolveFromFiles: host.resolveFromFiles,
     ensurePreview: host.ensurePreview,
     ensureOriginal: host.ensureOriginal
-  })
+  }),
+  errorMessage: (e: unknown) => (e as { message?: string } | null)?.message ?? String(e)
 }))
 
 const photo = { id: 7, name: 'IMG_0007.jpg', path: '/Fotos/IMG_0007.jpg', isVideo: false }
@@ -111,6 +112,22 @@ describe('FileOpenView', () => {
     const wrapper = await mountView()
 
     expect(wrapper.text()).not.toContain('Loading')
+  })
+
+  it('tells a broken lookup apart from a photo that is not indexed', async () => {
+    host.resolveFromFiles.mockRejectedValue(new Error('/api/assets/resolve -> 500'))
+
+    const wrapper = await mountView()
+
+    expect(wrapper.find('.file-open-error').text()).toContain('/api/assets/resolve -> 500')
+    expect(wrapper.text()).not.toContain('Photo not found')
+
+    host.resolveFromFiles.mockResolvedValue(photo)
+    await wrapper.find('.file-open-retry').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.file-open-error').exists()).toBe(false)
+    expect(wrapper.find('.viewer-stub').exists()).toBe(true)
   })
 
   it('goes back to the host router when the viewer closes', async () => {

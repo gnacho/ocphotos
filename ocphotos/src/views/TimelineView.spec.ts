@@ -113,7 +113,9 @@ const makeLib = (over: Options = {}) => {
       over.spacesFail ? Promise.reject(new Error('spaces down')) : Promise.resolve(over.spaces ?? [])
     ),
     rescan: vi.fn(() => Promise.resolve()),
+    syncNow: vi.fn(() => Promise.resolve()),
     startWatching: vi.fn(),
+    stopWatching: vi.fn(),
     ensurePreview: vi.fn(() => Promise.resolve()),
     ensureOriginal: vi.fn(() => Promise.resolve()),
     fetchCalendar: vi.fn(() =>
@@ -206,9 +208,38 @@ describe('TimelineView', () => {
     const lib = makeLib({ error: 'GET /api/assets -> 500' })
     const wrapper = mountView(lib)
     await flush()
-    expect(wrapper.find('.photos-error').text()).toBe('GET /api/assets -> 500')
+    expect(wrapper.find('.photos-error-text').text()).toBe('GET /api/assets -> 500')
     expect(wrapper.find('.photos-empty').exists()).toBe(false)
     expect(wrapper.find('.photos-body').exists()).toBe(false)
+  })
+
+  // Issue #176: el error salía EN LUGAR de la rejilla, así que un corte de red
+  // durante una recarga en vivo borraba la biblioteca entera de la pantalla.
+  it('keeps the photos on screen when a reload fails', async () => {
+    const a = photo({ id: 1 })
+    const lib = makeLib({
+      photos: [a],
+      months: [month('2024-05', 'May 2024', new Date(2024, 4, 17), [a])]
+    })
+    const wrapper = mountView(lib)
+    await flush()
+
+    lib.error.value = 'GET /api/assets -> 500'
+    await nextTick()
+
+    expect(wrapper.find('.photos-error-text').text()).toBe('GET /api/assets -> 500')
+    expect(wrapper.find('.photos-body').exists()).toBe(true)
+    expect(wrapper.findAll('.photos-item')).toHaveLength(1)
+  })
+
+  it('retries the failed load without asking for a rescan', async () => {
+    const lib = makeLib({ error: 'GET /api/assets -> 500' })
+    const wrapper = mountView(lib)
+    await flush()
+
+    await wrapper.find('.photos-error oc-button-stub').trigger('click')
+    expect(lib.syncNow).toHaveBeenCalledWith(false)
+    expect(lib.rescan).not.toHaveBeenCalled()
   })
 
   it('shows the empty state when there are no photos', async () => {

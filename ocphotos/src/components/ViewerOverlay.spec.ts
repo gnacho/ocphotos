@@ -13,8 +13,14 @@ const library = vi.hoisted(() => ({
 }))
 
 vi.mock('../composables/usePhotoLibrary', () => ({
-  usePhotoLibrary: () => library
+  usePhotoLibrary: () => library,
+  errorMessage: (e: unknown) => (e as { message?: string } | null)?.message ?? String(e)
 }))
+
+vi.mock('vue3-gettext', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue3-gettext')>()
+  return { ...actual, useGettext: () => ({ $gettext: (message: string) => message }) }
+})
 
 const photo = (over: Partial<Record<string, unknown>> = {}) => ({
   id: 1,
@@ -216,8 +222,34 @@ describe('ViewerOverlay', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('downloads the original, not the preview', async () => {
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  /** Captura el href y el nombre del <a> que dispara la descarga. */
+  const spyDownloadLink = () => {
+    const links: { href: string; download: string }[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
+      links.push({ href: this.href, download: this.download })
+    })
+    return { links, click }
+  }
+
+  it('downloads through the signed url instead of a blob in memory', async () => {
+    const { links, click } = spyDownloadLink()
+    const { wrapper, ensureOriginal } = mountViewer([photo({ id: 4, name: 'four.jpg' })])
+    await flush()
+
+    await wrapper.find('[aria-label="Download"]').trigger('click')
+    await flush()
+
+    expect(library.videoUrl).toHaveBeenCalledWith(expect.objectContaining({ id: 4 }))
+    expect(ensureOriginal).not.toHaveBeenCalled()
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(links[0]).toEqual({ href: 'https://signed.example/video.mp4', download: 'four.jpg' })
+  })
+
+  it('falls back to the original blob when the signed url is not available', async () => {
+    library.videoUrl.mockRejectedValue(new Error('500'))
+    const { links } = spyDownloadLink()
     const { wrapper, ensureOriginal } = mountViewer([photo({ id: 4, name: 'four.jpg' })])
     await flush()
 
@@ -225,7 +257,26 @@ describe('ViewerOverlay', () => {
     await flush()
 
     expect(ensureOriginal).toHaveBeenCalledWith(expect.objectContaining({ id: 4 }))
-    expect(click).toHaveBeenCalledTimes(1)
+    expect(links[0].href).toBe('blob:original-4')
+    expect(wrapper.find('.viewer-notice').exists()).toBe(false)
+  })
+
+  it('says so when the download cannot be served at all', async () => {
+    library.videoUrl.mockRejectedValue(new Error('500'))
+    const { click } = spyDownloadLink()
+    const { wrapper } = mountViewer([photo({ id: 4, name: 'four.jpg' })], 0, {
+      ensureOriginal: vi.fn(() => Promise.reject(new Error('503 from the backend')))
+    })
+    await flush()
+
+    await wrapper.find('[aria-label="Download"]').trigger('click')
+    await flush()
+
+    expect(click).not.toHaveBeenCalled()
+    expect(wrapper.find('.viewer-notice').text()).toContain('503 from the backend')
+
+    await wrapper.find('.viewer-notice-x').trigger('click')
+    expect(wrapper.find('.viewer-notice').exists()).toBe(false)
   })
 
   it('lists, adds and removes tags through the library', async () => {
@@ -259,5 +310,72 @@ describe('ViewerOverlay', () => {
     await flush()
 
     expect(library.addTag).not.toHaveBeenCalled()
+  })
+
+  it('says so when the favorite cannot be saved', async () => {
+    library.toggleFavorite.mockRejectedValue(new Error('500'))
+    const { wrapper } = mountViewer([photo({ id: 5 })])
+    await flush()
+
+    await wrapper.find('[aria-label="Favorite"]').trigger('click')
+    await flush()
+
+    expect(wrapper.find('.viewer-notice').text()).toContain('Could not save the favorite')
+    expect(wrapper.find('.viewer-notice').text()).toContain('500')
+  })
+
+  it('keeps the viewer open when archiving fails', async () => {
+    library.setArchived.mockRejectedValue(new Error('503'))
+    const { wrapper } = mountViewer([photo({ id: 9 })])
+    await flush()
+
+    await wrapper.find('[aria-label="Archive"]').trigger('click')
+    await flush()
+
+    // Cerrar daría la foto por archivada cuando sigue donde estaba.
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.find('.viewer-notice').text()).toContain('Could not archive the photo')
+  })
+
+  it('says so when the tags cannot be loaded', async () => {
+    library.assetTags.mockRejectedValue(new Error('500'))
+    const { wrapper } = mountViewer([photo({ id: 11 })])
+    await flush()
+
+    await wrapper.find('[aria-label="Add tag"]').trigger('click')
+    await flush()
+
+    expect(wrapper.find('.viewer-notice').text()).toContain('Could not load the tags')
+    expect(wrapper.findAll('.viewer-tag')).toHaveLength(0)
+  })
+
+  it('keeps the typed tag when it cannot be added', async () => {
+    library.addTag.mockRejectedValue(new Error('409'))
+    const { wrapper } = mountViewer([photo({ id: 12 })])
+    await flush()
+
+    await wrapper.find('[aria-label="Add tag"]').trigger('click')
+    await flush()
+    await wrapper.find('.viewer-tag-input').setValue('beach')
+    await wrapper.find('form').trigger('submit')
+    await flush()
+
+    expect(wrapper.find('.viewer-notice').text()).toContain('Could not add the tag')
+    expect((wrapper.find('.viewer-tag-input').element as HTMLInputElement).value).toBe('beach')
+  })
+
+  it('says so when a tag cannot be removed', async () => {
+    library.assetTags.mockResolvedValue(['beach'])
+    library.removeTag.mockRejectedValue(new Error('500'))
+    const { wrapper } = mountViewer([photo({ id: 13 })])
+    await flush()
+
+    await wrapper.find('[aria-label="Add tag"]').trigger('click')
+    await flush()
+    await wrapper.find('.viewer-tag-x').trigger('click')
+    await flush()
+
+    expect(wrapper.find('.viewer-notice').text()).toContain('Could not remove the tag')
+    expect(wrapper.findAll('.viewer-tag')).toHaveLength(1)
   })
 })
