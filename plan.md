@@ -1,12 +1,13 @@
 # Plan: app de fotos tipo Immich/Memories para OpenCloud
 
-## Estado a 18 de noviembre de 2026
+## Estado a 19 de diciembre de 2026
 
 - El análisis de viabilidad está entregado en `analisis-fotos-opencloud.md`, con el estado real del proyecto en §13.
-- El producto vivo es la extensión nativa `ocphotos` (v1.6.6), desplegada en `drive.domatix.cloud` y servida por la API del módulo de fotos de `ocapps`, que es el proceso que corre en producción (contenedor 4125).
+- El producto vivo es la extensión nativa `ocphotos` (v1.7.0), desplegada en `drive.domatix.cloud` y servida por la API del módulo de fotos de `ocapps`, que es el proceso que corre en producción (contenedor 4125).
 - Los metadatos ya no viven solo en la base de datos: las etiquetas y los favoritos se escriben como sidecars XMP junto a cada foto y el escáner vuelve a leer los que deje cualquier otra herramienta, de modo que la biblioteca sobrevive a reindexar o a mover ficheros.
 - El índice recorre todos los espacios que ve cada usuario (personal, espacios de proyecto y compartidos), no solo el personal: cada foto guarda su espacio y la timeline y Carpetas ofrecen selector cuando hay más de uno.
-- Hay red de seguridad: 282 tests en la extensión y 30 en la PWA, umbrales de cobertura e integración continua en cada pull request. Las releases salen de un tag y producen el zip instalable.
+- La 1.7.0 cierra la auditoría de código de diciembre: trece defectos reales corregidos (el carrusel de recuerdos, las teclas del visor, los espacios en Carpetas, los saltos de hora local, las miniaturas que no liberaban sus blobs, los errores que se tragaban el visor y el selector, y el acceso por teclado con sus estados vacíos y sus traducciones). Las galerías de lugar y la pertenencia a álbumes ya las resuelve el servidor en SQL, en vez de recorrer la biblioteca entera en el navegador.
+- Hay red de seguridad: 328 tests en la extensión y 30 en la PWA, umbrales de cobertura e integración continua en cada pull request, con el estilo de código verificado en el propio CI. Las releases salen de un tag y producen el zip instalable.
 
 ## Siguientes frentes
 
