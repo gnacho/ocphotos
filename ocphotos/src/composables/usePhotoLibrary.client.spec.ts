@@ -315,28 +315,6 @@ describe('usePhotoLibrary API client', () => {
     expect(initOf(0).method).toBe('DELETE')
   })
 
-  it('crosses albums and their assets to find the memberships of one photo', async () => {
-    fetchMock.mockImplementation((url: string) => {
-      if (String(url).endsWith('/api/albums')) {
-        return Promise.resolve(
-          response({
-            albums: [
-              { id: 1, name: 'One', count: 1 },
-              { id: 2, name: 'Two', count: 1 }
-            ]
-          })
-        )
-      }
-      const id = String(url).includes('/albums/1/') ? 1 : 2
-      return Promise.resolve(response({ assets: [asset({ id: id === 1 ? 5 : 6 })] }))
-    })
-    const lib = await load()
-
-    const albums = await lib.albumsOfAsset(5)
-
-    expect(albums).toEqual([{ id: 1, name: 'One', count: 1 }])
-  })
-
   it('lists tags and the photos of a tag, encoding its name', async () => {
     fetchMock.mockResolvedValueOnce(response({ tags: [{ name: 'beach', count: 2 }] }))
     fetchMock.mockResolvedValueOnce(response({ assets: [asset()] }))
@@ -390,10 +368,24 @@ describe('usePhotoLibrary API client', () => {
     expect(empty).toEqual({ path: '', folders: [], assets: [] })
   })
 
-  it('lists places and narrows the assets of one place by rounded coordinates', async () => {
+  it('lists places and asks the server for the assets of one place', async () => {
     fetchMock.mockResolvedValueOnce(
       response({ places: [{ lat: 43.3, lon: -8.1, count: 1, coverId: 1 }] })
     )
+    fetchMock.mockResolvedValueOnce(
+      response({ assets: [asset({ id: 1, lat: 43.301, lon: -8.099 })] })
+    )
+    const lib = await load()
+
+    expect(await lib.fetchPlaces()).toHaveLength(1)
+    const near = await lib.placeAssets(43.3, -8.1)
+    // El agrupado lo hace SQL: sin ventana de 2000 fotos que trunque el lugar.
+    expect(urls()[1]).toBe('/ocphotos-api/api/places/assets?lat=43.3&lon=-8.1')
+    expect(near.map((p) => p.id)).toEqual([1])
+  })
+
+  it('falls back to filtering in the browser against a backend without /api/places/assets', async () => {
+    fetchMock.mockResolvedValueOnce(response({}, false, 404))
     fetchMock.mockResolvedValueOnce(
       response({
         assets: [
@@ -405,9 +397,41 @@ describe('usePhotoLibrary API client', () => {
     )
     const lib = await load()
 
-    expect(await lib.fetchPlaces()).toHaveLength(1)
     const near = await lib.placeAssets(43.3, -8.1)
+    expect(urls()).toEqual([
+      '/ocphotos-api/api/places/assets?lat=43.3&lon=-8.1',
+      '/ocphotos-api/api/assets?limit=2000'
+    ])
     expect(near.map((p) => p.id)).toEqual([1])
+  })
+
+  it('asks the albums of an asset in one request', async () => {
+    fetchMock.mockResolvedValueOnce(response({ albums: [{ id: 7, name: 'Trip', count: 3 }] }))
+    const lib = await load()
+
+    const albums = await lib.albumsOfAsset(42)
+    expect(urls()).toEqual(['/ocphotos-api/api/assets/42/albums'])
+    expect(albums.map((a) => a.id)).toEqual([7])
+  })
+
+  it('falls back to scanning every album against a backend without /api/assets/{id}/albums', async () => {
+    fetchMock.mockResolvedValueOnce(response({}, false, 404))
+    fetchMock.mockResolvedValueOnce(
+      response({
+        albums: [
+          { id: 7, name: 'Trip', count: 1 },
+          { id: 8, name: 'Other', count: 1 }
+        ]
+      })
+    )
+    fetchMock.mockResolvedValueOnce(response({ assets: [asset({ id: 42 })] }))
+    fetchMock.mockResolvedValueOnce(response({ assets: [asset({ id: 99 })] }))
+    const lib = await load()
+
+    const albums = await lib.albumsOfAsset(42)
+    expect(urls()[0]).toBe('/ocphotos-api/api/assets/42/albums')
+    expect(urls()).toContain('/ocphotos-api/api/albums/7/assets')
+    expect(albums.map((a) => a.id)).toEqual([7])
   })
 
   it('caches previews per photo and size', async () => {

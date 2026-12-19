@@ -43,6 +43,15 @@ async function flush() {
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
+/**
+ * Espera a que venza el debounce del cambio de foto (150 ms) y a que la carga
+ * que dispara termine de pintarse.
+ */
+async function flushDebounced() {
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  await flush()
+}
+
 function deferredTags() {
   let resolve!: (v: string[]) => void
   const promise = new Promise<string[]>((r) => {
@@ -172,12 +181,30 @@ describe('PhotoDetailsPanel', () => {
 
     library.assetTags.mockResolvedValueOnce(['second'])
     await wrapper.setProps({ photo: photo({ id: 2 }) })
-    await flush()
+    await flushDebounced()
 
     first.resolve(['first'])
     await flush()
 
     expect(chipLabels(wrapper)).toEqual(['second'])
+  })
+
+  it('only queries the photo the user stops on', async () => {
+    const wrapper = mountPanel(photo({ id: 1 }))
+    await flush()
+    expect(library.assetTags).toHaveBeenCalledTimes(1)
+
+    // Pasar fotos con las flechas: las intermedias no se llegan a consultar.
+    library.assetTags.mockResolvedValue(['last'])
+    await wrapper.setProps({ photo: photo({ id: 2 }) })
+    await wrapper.setProps({ photo: photo({ id: 3 }) })
+    await wrapper.setProps({ photo: photo({ id: 4 }) })
+    await flushDebounced()
+
+    expect(library.assetTags).toHaveBeenCalledTimes(2)
+    expect(library.assetTags).toHaveBeenLastCalledWith(4)
+    expect(library.albumsOfAsset).toHaveBeenLastCalledWith(4)
+    expect(chipLabels(wrapper)).toEqual(['last'])
   })
 
   it('tells a failed lookup apart from an empty one', async () => {

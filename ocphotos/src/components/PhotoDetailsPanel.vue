@@ -110,7 +110,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, PropType, ref, watch } from 'vue'
+import { computed, defineComponent, onBeforeUnmount, PropType, ref, watch } from 'vue'
 import { usePhotoLibrary, Photo, Album } from '../composables/usePhotoLibrary'
 
 function formatSize(bytes: number): string {
@@ -149,7 +149,27 @@ export default defineComponent({
       albumsFailed.value = al.status === 'rejected'
     }
 
-    watch(() => props.photo.id, load, { immediate: true })
+    /**
+     * Pasar fotos con las flechas cambia `photo.id` a ritmo de pulsación y cada
+     * cambio pedía etiquetas y álbumes de una foto que ya no está en pantalla.
+     * Con 150 ms de espera solo se consulta aquella en la que el usuario para.
+     */
+    let timer: ReturnType<typeof setTimeout> | null = null
+    watch(
+      () => props.photo.id,
+      () => {
+        if (timer !== null) clearTimeout(timer)
+        timer = setTimeout(() => {
+          timer = null
+          void load()
+        }, 150)
+      }
+    )
+    void load()
+
+    onBeforeUnmount(() => {
+      if (timer !== null) clearTimeout(timer)
+    })
 
     const date = computed(() => {
       if (!props.photo.takenAt) return ''

@@ -258,6 +258,25 @@ export function releaseBlobCaches(): void {
   previewTotal = 0
 }
 
+/**
+ * Error de la API que conserva el código HTTP. Hace falta para distinguir "esta
+ * ruta no existe en este backend" (404) del resto de fallos: la extensión y
+ * ocapps se actualizan por separado, así que la extensión nueva se puede
+ * encontrar un backend que todavía no publica un endpoint.
+ */
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+/** Una ruta que este backend no conoce: toca el camino antiguo. */
+const isMissingRoute = (e: unknown): boolean => e instanceof ApiError && e.status === 404
+
 export function usePhotoLibrary() {
   const authStore = useAuthStore()
 
@@ -290,7 +309,7 @@ export function usePhotoLibrary() {
           [CLIENT_HEADER]: CLIENT_ID
         }
       })
-      if (!res.ok) throw new Error(`${path} -> ${res.status}`)
+      if (!res.ok) throw new ApiError(`${path} -> ${res.status}`, res.status)
       // Un host sin la ruta publicada responde el index.html del SPA con un
       // 200, y el fallo salía como "Unexpected token '<'": sin pista de qué
       // falta ni de dónde mirarlo.
@@ -661,7 +680,25 @@ export function usePhotoLibrary() {
    * asset", así que se cruzan /api/albums con /api/albums/{id}/assets. Si el
    * número de álbumes creciera, convendría moverlo a un endpoint del backend.
    */
+  /** Álbumes a los que pertenece una foto, en una sola petición. */
   const albumsOfAsset = async (id: number): Promise<Album[]> => {
+    try {
+      const res = await api(`/api/assets/${id}/albums`)
+      const json = (await res.json()) as { albums?: Album[] }
+      return json.albums ?? []
+    } catch (e) {
+      if (!isMissingRoute(e)) throw e
+      return albumsOfAssetLegacy(id)
+    }
+  }
+
+  /**
+   * Camino antiguo, para un ocapps anterior a /api/assets/{id}/albums: pide la
+   * lista de álbumes y un listado completo POR ÁLBUM para ver si la foto está
+   * dentro. Con 30 álbumes son 31 peticiones por foto. Se puede borrar cuando la
+   * versión mínima de ocapps garantice el endpoint.
+   */
+  const albumsOfAssetLegacy = async (id: number): Promise<Album[]> => {
     const albums = await fetchAlbums()
     const memberships = await Promise.all(
       albums.map(async (a) => ({
@@ -745,7 +782,30 @@ export function usePhotoLibrary() {
     return json.places ?? []
   }
 
+  /**
+   * Fotos de un lugar. El servidor agrupa por la coordenada redondeada, los
+   * mismos 2 decimales que usa /api/places, así que la rejilla y el contador de
+   * la tarjeta no pueden discrepar.
+   */
   const placeAssets = async (lat: number, lon: number): Promise<Photo[]> => {
+    try {
+      const res = await api(`/api/places/assets?lat=${lat}&lon=${lon}`)
+      const json = (await res.json()) as { assets?: ApiAsset[] }
+      return (json.assets ?? []).map(toPhoto)
+    } catch (e) {
+      if (!isMissingRoute(e)) throw e
+      return placeAssetsLegacy(lat, lon)
+    }
+  }
+
+  /**
+   * Camino antiguo, para un ocapps anterior a /api/places/assets: se baja la
+   * biblioteca y filtra en el navegador. Pasadas las 2000 fotos la respuesta
+   * viene cortada, así que un lugar cuyas fotos caen fuera de esa ventana abre
+   * una rejilla incompleta o vacía. Se puede borrar cuando la versión mínima de
+   * ocapps garantice el endpoint.
+   */
+  const placeAssetsLegacy = async (lat: number, lon: number): Promise<Photo[]> => {
     const res = await api(`/api/assets?limit=2000`)
     const json = (await res.json()) as { assets?: ApiAsset[] }
     const all = (json.assets ?? []).map(toPhoto)
