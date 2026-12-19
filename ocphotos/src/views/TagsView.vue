@@ -18,7 +18,7 @@
     <div v-else-if="selected" class="tags-scroll">
       <div class="tags-grid">
         <button v-for="p in selectedAssets" :key="p.id" class="tags-photo" @click="openPhoto(selectedAssets, p)">
-          <img :src="thumbSrc(p)" :alt="p.name" loading="lazy" @error="onImgError" />
+          <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
         </button>
       </div>
     </div>
@@ -48,12 +48,13 @@
 <script lang="ts">
 import { computed, defineComponent, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { usePhotoLibrary, errorMessage, Tag, Photo } from '../composables/usePhotoLibrary'
+import { usePhotoLibrary, errorMessage, Tag, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
+import PhotoThumb from '../components/PhotoThumb.vue'
 
 export default defineComponent({
   name: 'TagsView',
-  components: { ViewerOverlay },
+  components: { ViewerOverlay, PhotoThumb },
   setup() {
     const { $gettext } = useGettext()
     const { fetchTags, tagAssets, ensurePreview, ensureOriginal, previews } = usePhotoLibrary()
@@ -91,7 +92,6 @@ export default defineComponent({
         error.value = errorMessage(e)
         selectedAssets.value = []
       }
-      for (const p of selectedAssets.value) void ensurePreview(p, 400)
     }
 
     const close = () => {
@@ -104,17 +104,14 @@ export default defineComponent({
       viewerIndex.value = list.indexOf(p)
     }
 
-    const onImgError = (e: Event) => {
-      const el = e.target as HTMLImageElement
-      el.style.opacity = '0.15'
-      el.onerror = null
-    }
+    /** Cada celda pide su miniatura al acercarse a la pantalla (issue #173). */
+    const loadThumb = (p: ThumbTarget): void => void ensurePreview(p, 400)
 
     onMounted(load)
 
     return {
       tags, tagsLabel, itemsLabel, loading, error, selected, selectedAssets, viewerList, viewerIndex,
-      thumbSrc, openTag, close, openPhoto, onImgError, ensurePreview, ensureOriginal
+      thumbSrc, openTag, close, openPhoto, loadThumb, ensurePreview, ensureOriginal
     }
   }
 })

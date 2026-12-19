@@ -100,12 +100,31 @@ describe('FavoritesView', () => {
     expect(wrapper.findAll('.fav-video-badge')).toHaveLength(1)
   })
 
-  it('asks for a 400px preview of every favorite', async () => {
+  it('asks for a 400px preview of every favorite on screen', async () => {
     mountView()
     await flush()
 
     expect(state.ensurePreview).toHaveBeenCalledTimes(2)
     expect(state.ensurePreview).toHaveBeenCalledWith(photo(1), 400)
+  })
+
+  // Issue #173: la vista pedía la miniatura de TODA la lista al recibirla, se
+  // viera o no. Con un observer que no avisa, no debe salir ni una petición.
+  it('asks for nothing while no cell has reached the viewport', async () => {
+    class SilentObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', SilentObserver)
+    state.fetchFavorites.mockResolvedValue(Array.from({ length: 50 }, (_, i) => photo(i + 1)))
+
+    const wrapper = mountView()
+    await flush()
+
+    expect(wrapper.findAll('.fav-cell')).toHaveLength(50)
+    expect(state.ensurePreview).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 
   it('paints the thumbnails from the preview cache', async () => {

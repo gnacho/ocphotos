@@ -32,7 +32,7 @@
           <h2 class="otd-title" v-text="otdTitle" />
           <div class="otd">
             <button v-for="y in onThisDay" :key="y.year" class="otd-card" @click="jumpToPhoto(y.photo)">
-              <img :src="thumbSrc(y.photo)" :alt="y.label" loading="lazy" @error="onImgError" />
+              <photo-thumb :photo="y.photo" :src="thumbSrc(y.photo)" :alt="y.label" @visible="loadThumb" />
               <span class="otd-label" v-text="y.label" />
             </button>
           </div>
@@ -51,7 +51,7 @@
                   :style="{ width: it.width + 'px', height: it.height + 'px' }"
                   @click="openViewer(day.photos, it.photo)"
                 >
-                  <img :src="thumbSrc(it.photo)" :alt="it.photo.name" loading="lazy" @error="onImgError" />
+                  <photo-thumb :photo="it.photo" :src="thumbSrc(it.photo)" :alt="it.photo.name" @visible="loadThumb" />
                   <span v-if="it.photo.isVideo" class="photos-video-badge">▶</span>
                   <span class="photos-add" :title="$gettext('Add to album')" role="button" @click.stop="albumFor = it.photo">+</span>
                 </button>
@@ -105,11 +105,12 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { usePhotoLibrary, Photo, CalendarYear, Space } from '../composables/usePhotoLibrary'
+import { usePhotoLibrary, Photo, CalendarYear, Space, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
 import AlbumPicker from '../components/AlbumPicker.vue'
+import PhotoThumb from '../components/PhotoThumb.vue'
 
 const TARGET_H = 200
 const GAP = 3
@@ -124,7 +125,7 @@ const aspect = (p: Photo) => (p.width && p.height ? p.width / p.height : 1)
 
 export default defineComponent({
   name: 'TimelineView',
-  components: { ViewerOverlay, AlbumPicker },
+  components: { ViewerOverlay, AlbumPicker, PhotoThumb },
   setup() {
     const { $gettext } = useGettext()
     const {
@@ -225,13 +226,12 @@ export default defineComponent({
 
     const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`]
 
-    watch(
-      months,
-      (list) => {
-        for (const m of list) for (const day of m.days) for (const p of day.photos) void ensurePreview(p, 400)
-      },
-      { immediate: true }
-    )
+    /**
+     * Cada celda pide su miniatura al acercarse a la pantalla. Antes se pedían
+     * las de TODOS los meses cargados nada más recibirlos: con una biblioteca
+     * grande son miles de peticiones de las que se ven veinte (issue #173).
+     */
+    const loadThumb = (p: ThumbTarget): void => void ensurePreview(p, 400)
 
     const viewerList = ref<Photo[] | null>(null)
     const viewerIndex = ref(0)
@@ -247,12 +247,6 @@ export default defineComponent({
 
     const monthName = (m: number) =>
       new Intl.DateTimeFormat(navigator.language || 'en', { month: 'short' }).format(new Date(2000, m - 1, 1))
-
-    const onImgError = (e: Event) => {
-      const el = e.target as HTMLImageElement
-      el.style.opacity = '0.15'
-      el.onerror = null
-    }
 
     const toggleYear = (year: number) => {
       openYear.value = openYear.value === year ? null : year
@@ -289,7 +283,6 @@ export default defineComponent({
       try {
         const h = await fetchHighlights()
         otdPhotos.value = h.photos
-        for (const p of otdPhotos.value.slice(0, 12)) void ensurePreview(p, 400)
       } catch {
         /* sin tira de highlights si falla */
       }
@@ -319,7 +312,7 @@ export default defineComponent({
 
     return {
       photos, loading, error, months, years, railYears, topYear, startAt, sentinel, scrollEl, onThisDay, otdTitle, jumpToPhoto, albumFor, countLabel,
-      viewerList, viewerIndex, openViewer, formatDay, monthName, onImgError, jumpTo, jumpToYear, jumpToMonth, toggleYear, openYear, dayRows,
+      viewerList, viewerIndex, openViewer, formatDay, monthName, loadThumb, jumpTo, jumpToYear, jumpToMonth, toggleYear, openYear, dayRows,
       rescan, thumbSrc, ensurePreview, ensureOriginal, spaces, space, onSpaceChange
     }
   }

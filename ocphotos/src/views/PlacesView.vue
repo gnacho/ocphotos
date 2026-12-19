@@ -18,7 +18,7 @@
     <div v-else-if="selected" class="places-scroll">
       <div class="places-grid">
         <button v-for="p in selectedAssets" :key="p.id" class="places-photo" @click="openPhoto(selectedAssets, p)">
-          <img :src="thumbSrc(p)" :alt="p.name" loading="lazy" @error="onImgError" />
+          <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
         </button>
       </div>
     </div>
@@ -27,7 +27,7 @@
       <div v-if="places.length === 0" class="places-note" v-text="$gettext('No photos with location data')" />
       <div v-else class="places-grid">
         <button v-for="pl in places" :key="`${pl.lat},${pl.lon}`" class="places-card" @click="openPlace(pl)">
-          <img v-if="pl.coverId" :src="coverSrc(pl.coverId)" alt="" loading="lazy" @error="onImgError" />
+          <photo-thumb v-if="pl.coverId" :photo="{ id: pl.coverId }" :src="coverSrc(pl.coverId)" alt="" @visible="loadThumb" />
           <span class="places-card-name" v-text="pl.name || coords(pl)" />
           <span class="places-card-count" v-text="String(pl.count)" />
         </button>
@@ -49,12 +49,13 @@
 <script lang="ts">
 import { computed, defineComponent, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { usePhotoLibrary, errorMessage, Place, Photo } from '../composables/usePhotoLibrary'
+import { usePhotoLibrary, errorMessage, Place, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
+import PhotoThumb from '../components/PhotoThumb.vue'
 
 export default defineComponent({
   name: 'PlacesView',
-  components: { ViewerOverlay },
+  components: { ViewerOverlay, PhotoThumb },
   setup() {
     const { $gettext } = useGettext()
     const { fetchPlaces, placeAssets, ensurePreview, ensureOriginal, previews } = usePhotoLibrary()
@@ -79,7 +80,6 @@ export default defineComponent({
       error.value = null
       try {
         places.value = await fetchPlaces()
-        for (const pl of places.value) if (pl.coverId) void ensurePreview({ id: pl.coverId } as Photo, 400)
       } catch (e) {
         error.value = errorMessage(e)
       } finally {
@@ -96,7 +96,6 @@ export default defineComponent({
         error.value = errorMessage(e)
         selectedAssets.value = []
       }
-      for (const p of selectedAssets.value) void ensurePreview(p, 400)
     }
 
     const closePlace = () => {
@@ -109,17 +108,14 @@ export default defineComponent({
       viewerIndex.value = list.indexOf(p)
     }
 
-    const onImgError = (e: Event) => {
-      const el = e.target as HTMLImageElement
-      el.style.opacity = '0.15'
-      el.onerror = null
-    }
+    /** Cada celda pide su miniatura al acercarse a la pantalla (issue #173). */
+    const loadThumb = (p: ThumbTarget): void => void ensurePreview(p, 400)
 
     onMounted(load)
 
     return {
       places, placesLabel, itemsLabel, loading, error, selected, selectedAssets, viewerList, viewerIndex,
-      thumbSrc, coverSrc, coords, openPlace, closePlace, openPhoto, onImgError,
+      thumbSrc, coverSrc, coords, openPlace, closePlace, openPhoto, loadThumb,
       ensurePreview, ensureOriginal
     }
   }

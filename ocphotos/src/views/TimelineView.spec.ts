@@ -42,7 +42,12 @@ class ObserverStub {
     ObserverStub.instances.push(this)
   }
 
-  observe() {}
+  // Las celdas (PhotoThumb) observan su propio <img> y aquí se dan por visibles
+  // nada más montarse; el centinela del scroll infinito observa un <div> y se
+  // dispara a mano con trigger() para controlar cuándo pide la página siguiente.
+  observe(target?: Element) {
+    if (target?.tagName === 'IMG') this.trigger(true)
+  }
 
   unobserve() {}
 
@@ -438,10 +443,13 @@ describe('TimelineView', () => {
     const wrapper = mountView(lib)
     await flush()
 
-    expect(wrapper.find('.photos-item img').attributes('src')).toBeUndefined()
+    // Sin nada cacheado la celda enseña el pixel transparente, no una imagen rota.
+    expect(wrapper.find('.photos-item img').attributes('data-loaded')).toBe('false')
+    expect(wrapper.find('.photos-item img').attributes('src')).toMatch(/^data:image\/gif;base64,/)
     lib.previews.value = { '5|400': 'https://example.test/5.jpg' }
     await nextTick()
     expect(wrapper.find('.photos-item img').attributes('src')).toBe('https://example.test/5.jpg')
+    expect(wrapper.find('.photos-item img').attributes('data-loaded')).toBe('true')
   })
 
   it('offers a space selector only when the user has more than one space', async () => {
