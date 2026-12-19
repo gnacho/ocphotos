@@ -37,9 +37,7 @@ vi.mock('../composables/usePhotoLibrary', async (importOriginal) => {
 })
 
 const gettext = (message: string, options?: Record<string, unknown>) =>
-  options
-    ? message.replace(/%\{(\w+)\}/g, (_, key: string) => String(options[key]))
-    : message
+  options ? message.replace(/%\{(\w+)\}/g, (_, key: string) => String(options[key])) : message
 
 vi.mock('vue3-gettext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue3-gettext')>()

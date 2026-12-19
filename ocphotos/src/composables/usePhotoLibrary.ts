@@ -8,7 +8,8 @@ const SERVICE_BASE = '/ocphotos-api'
 const PAGE_SIZE = 300
 
 /** Texto presentable de un fallo de red, para pintarlo en la vista en vez de dejarla en blanco. */
-export const errorMessage = (e: unknown): string => (e as { message?: string } | null)?.message ?? String(e)
+export const errorMessage = (e: unknown): string =>
+  (e as { message?: string } | null)?.message ?? String(e)
 
 export interface Photo {
   id: number
@@ -505,7 +506,10 @@ export function usePhotoLibrary() {
       .sort(([a], [b]) => (a < b ? 1 : -1))
       .map(([key, list]) => ({
         key,
-        label: new Intl.DateTimeFormat(navigator.language || 'en', { month: 'long', year: 'numeric' }).format(list[0].date),
+        label: new Intl.DateTimeFormat(navigator.language || 'en', {
+          month: 'long',
+          year: 'numeric'
+        }).format(list[0].date),
         days: list
       }))
   })
@@ -660,7 +664,10 @@ export function usePhotoLibrary() {
   const albumsOfAsset = async (id: number): Promise<Album[]> => {
     const albums = await fetchAlbums()
     const memberships = await Promise.all(
-      albums.map(async (a) => ({ album: a, has: (await albumAssets(a.id)).some((p) => p.id === id) }))
+      albums.map(async (a) => ({
+        album: a,
+        has: (await albumAssets(a.id)).some((p) => p.id === id)
+      }))
     )
     return memberships.filter((m) => m.has).map((m) => m.album)
   }
@@ -701,8 +708,16 @@ export function usePhotoLibrary() {
     const q = new URLSearchParams({ path })
     if (space) q.set('space', space)
     const res = await api(`/api/folders?${q.toString()}`)
-    const json = (await res.json()) as { path?: string; folders?: FolderEntry[]; assets?: ApiAsset[] }
-    return { path: json.path ?? '', folders: json.folders ?? [], assets: (json.assets ?? []).map(toPhoto) }
+    const json = (await res.json()) as {
+      path?: string
+      folders?: FolderEntry[]
+      assets?: ApiAsset[]
+    }
+    return {
+      path: json.path ?? '',
+      folders: json.folders ?? [],
+      assets: (json.assets ?? []).map(toPhoto)
+    }
   }
 
   // --- Espacios (drives de OpenCloud con fotos indexadas) ---
@@ -735,7 +750,9 @@ export function usePhotoLibrary() {
     const json = (await res.json()) as { assets?: ApiAsset[] }
     const all = (json.assets ?? []).map(toPhoto)
     const r = (v: number) => Math.round(v * 100) / 100
-    return all.filter((p) => p.lat != null && p.lon != null && r(p.lat) === r(lat) && r(p.lon) === r(lon))
+    return all.filter(
+      (p) => p.lat != null && p.lon != null && r(p.lat) === r(lat) && r(p.lon) === r(lon)
+    )
   }
 
   /** Highlights de "On this day": mismo día -> mismo mes -> más antiguas. */
@@ -766,7 +783,10 @@ export function usePhotoLibrary() {
    * El endpoint existe desde hace tiempo en ocapps: lo registra
    * `internal/photos/api/api.go` junto al resto de rutas de assets.
    */
-  const resolveFromFiles = async (driveAliasAndItem: string, fileId?: string): Promise<Photo | null> => {
+  const resolveFromFiles = async (
+    driveAliasAndItem: string,
+    fileId?: string
+  ): Promise<Photo | null> => {
     const q = new URLSearchParams({ driveAliasAndItem })
     if (fileId) q.set('fileId', fileId)
     try {

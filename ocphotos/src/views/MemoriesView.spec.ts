@@ -37,9 +37,7 @@ vi.mock('../composables/usePhotoLibrary', async (importOriginal) => {
 })
 
 const gettext = (message: string, options?: Record<string, unknown>) =>
-  options
-    ? message.replace(/%\{(\w+)\}/g, (_, key: string) => String(options[key]))
-    : message
+  options ? message.replace(/%\{(\w+)\}/g, (_, key: string) => String(options[key])) : message
 
 vi.mock('vue3-gettext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue3-gettext')>()
@@ -93,8 +91,12 @@ describe('MemoriesView', () => {
 
     const sections = wrapper.findAll('.memories-year')
     expect(sections).toHaveLength(2)
-    expect(sections[0].find('.memories-hero img').attributes('alt')).toBe(`1 year ago (${new Date().getFullYear() - 1})`)
-    expect(sections[1].find('.memories-hero img').attributes('alt')).toBe(`2 years ago (${new Date().getFullYear() - 2})`)
+    expect(sections[0].find('.memories-hero img').attributes('alt')).toBe(
+      `1 year ago (${new Date().getFullYear() - 1})`
+    )
+    expect(sections[1].find('.memories-hero img').attributes('alt')).toBe(
+      `2 years ago (${new Date().getFullYear() - 2})`
+    )
   })
 
   it('labels each year with how long ago it was and how many photos it has', async () => {
@@ -113,7 +115,9 @@ describe('MemoriesView', () => {
 
     // La tira pedía el tamaño 200 y solo se precargaba el 800, así que su clave de
     // caché nunca existía y las miniaturas salían en blanco (issue #174).
-    const sizes = (state.ensurePreview.mock.calls as unknown as [Photo, number][]).map(([p, size]) => [p.id, size])
+    const sizes = (state.ensurePreview.mock.calls as unknown as [Photo, number][]).map(
+      ([p, size]) => [p.id, size]
+    )
     expect(sizes).toEqual([
       [1, 800],
       [2, 400]

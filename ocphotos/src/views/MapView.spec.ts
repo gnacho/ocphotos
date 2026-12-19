@@ -141,10 +141,9 @@ beforeEach(() => {
   leaflet.mapInstance.setView.mockClear()
   leaflet.mapInstance.remove.mockClear()
   state.previews.value = {}
-  state.fetchPlaces.mockReset().mockResolvedValue([
-    place(43.301, -8.099, 9, 'A Coruña', 5),
-    place(43.4, -8.2, 1)
-  ])
+  state.fetchPlaces
+    .mockReset()
+    .mockResolvedValue([place(43.301, -8.099, 9, 'A Coruña', 5), place(43.4, -8.2, 1)])
   state.placeAssets.mockReset().mockResolvedValue([photo(5), photo(6)])
   state.ensurePreview.mockReset().mockResolvedValue('')
   state.ensureOriginal.mockReset().mockResolvedValue('')

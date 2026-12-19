@@ -40,8 +40,18 @@
         <div v-if="onThisDay.length" class="otd-block">
           <h2 class="otd-title" v-text="otdTitle" />
           <div class="otd">
-            <button v-for="y in onThisDay" :key="y.year" class="otd-card" @click="jumpToPhoto(y.photo)">
-              <photo-thumb :photo="y.photo" :src="thumbSrc(y.photo)" :alt="y.label" @visible="loadThumb" />
+            <button
+              v-for="y in onThisDay"
+              :key="y.year"
+              class="otd-card"
+              @click="jumpToPhoto(y.photo)"
+            >
+              <photo-thumb
+                :photo="y.photo"
+                :src="thumbSrc(y.photo)"
+                :alt="y.label"
+                @visible="loadThumb"
+              />
               <span class="otd-label" v-text="y.label" />
             </button>
           </div>
@@ -50,7 +60,9 @@
         <section v-for="m in months" :key="m.key" class="photos-month">
           <h2 class="photos-month-header">{{ m.label }}</h2>
           <section v-for="day in m.days" :key="day.key" class="photos-day">
-            <h3 class="photos-day-header">{{ formatDay(day.date) }} <span>{{ day.photos.length }}</span></h3>
+            <h3 class="photos-day-header">
+              {{ formatDay(day.date) }} <span>{{ day.photos.length }}</span>
+            </h3>
             <div class="photos-rows">
               <div v-for="(row, ri) in dayRows(day.photos)" :key="ri" class="photos-row">
                 <!-- "Add to album" era un <span role="button"> DENTRO del botón de
@@ -64,7 +76,12 @@
                   :style="{ width: it.width + 'px', height: it.height + 'px' }"
                 >
                   <button class="photos-item" @click="openViewer(day.photos, it.photo)">
-                    <photo-thumb :photo="it.photo" :src="thumbSrc(it.photo)" :alt="it.photo.name" @visible="loadThumb" />
+                    <photo-thumb
+                      :photo="it.photo"
+                      :src="thumbSrc(it.photo)"
+                      :alt="it.photo.name"
+                      @visible="loadThumb"
+                    />
                   </button>
                   <span v-if="it.photo.isVideo" class="photos-video-badge">▶</span>
                   <button
@@ -90,14 +107,18 @@
           :class="{ active: startAt === null }"
           :title="$gettext('Now')"
           @click="jumpTo(null)"
-        >•</button>
+        >
+          •
+        </button>
         <template v-for="y in railYears" :key="y.year">
           <button
             class="rewind-item"
             :class="{ active: openYear === y.year || topYear === y.year }"
             :title="$gettext('%{n} items', { n: y.count })"
             @click="toggleYear(y.year)"
-          >{{ y.year }}</button>
+          >
+            {{ y.year }}
+          </button>
           <template v-if="openYear === y.year">
             <button
               v-for="mo in y.months"
@@ -105,7 +126,9 @@
               class="rewind-month"
               :title="$gettext('%{n} items', { n: mo.count })"
               @click="jumpToMonth(y.year, mo.month)"
-            >{{ monthName(mo.month) }}</button>
+            >
+              {{ monthName(mo.month) }}
+            </button>
           </template>
         </template>
       </aside>
@@ -128,7 +151,13 @@
 <script lang="ts">
 import { computed, defineComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { usePhotoLibrary, Photo, CalendarYear, Space, ThumbTarget } from '../composables/usePhotoLibrary'
+import {
+  usePhotoLibrary,
+  Photo,
+  CalendarYear,
+  Space,
+  ThumbTarget
+} from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
 import AlbumPicker from '../components/AlbumPicker.vue'
 import PhotoThumb from '../components/PhotoThumb.vue'
@@ -150,9 +179,27 @@ export default defineComponent({
   setup() {
     const { $gettext } = useGettext()
     const {
-      photos, loading, error, months, exhausted, startAt, space,
-      init, loadMore, jumpTo, fetchCalendar, fetchHighlights, rescan, previews, ensurePreview, ensureOriginal,
-      startWatching, stopWatching, fetchSpaces, setSpace, syncNow
+      photos,
+      loading,
+      error,
+      months,
+      exhausted,
+      startAt,
+      space,
+      init,
+      loadMore,
+      jumpTo,
+      fetchCalendar,
+      fetchHighlights,
+      rescan,
+      previews,
+      ensurePreview,
+      ensureOriginal,
+      startWatching,
+      stopWatching,
+      fetchSpaces,
+      setSpace,
+      syncNow
     } = usePhotoLibrary()
 
     /** Reintento del aviso de error: recarga sin pedir un rescan al servidor. */
@@ -209,7 +256,11 @@ export default defineComponent({
         .sort(([a], [b]) => b - a)
         .map(([year, photo]) => {
           const n = currentYear - year
-          return { year, photo, label: $gettext(n === 1 ? '%{n} year ago' : '%{n} years ago', { n }) }
+          return {
+            year,
+            photo,
+            label: $gettext(n === 1 ? '%{n} year ago' : '%{n} years ago', { n })
+          }
         })
     })
     const otdTitle = computed(() => $gettext('On this day'))
@@ -217,7 +268,9 @@ export default defineComponent({
     const countLabel = computed(
       () => `${photos.value.length} ${$gettext(photos.value.length === 1 ? 'item' : 'items')}`
     )
-    const topYear = computed(() => (photos.value[0] ? new Date(photos.value[0].takenAt * 1000).getFullYear() : null))
+    const topYear = computed(() =>
+      photos.value[0] ? new Date(photos.value[0].takenAt * 1000).getFullYear() : null
+    )
 
     // layout justificado: filas de alto fijo, ancho proporcional al aspect ratio
     const layoutRows = (list: Photo[]): RowItem[][] => {
@@ -267,10 +320,17 @@ export default defineComponent({
     }
 
     const formatDay = (d: Date) =>
-      new Intl.DateTimeFormat(navigator.language || 'en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d)
+      new Intl.DateTimeFormat(navigator.language || 'en', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      }).format(d)
 
     const monthName = (m: number) =>
-      new Intl.DateTimeFormat(navigator.language || 'en', { month: 'short' }).format(new Date(2000, m - 1, 1))
+      new Intl.DateTimeFormat(navigator.language || 'en', { month: 'short' }).format(
+        new Date(2000, m - 1, 1)
+      )
 
     const toggleYear = (year: number) => {
       openYear.value = openYear.value === year ? null : year
@@ -335,26 +395,78 @@ export default defineComponent({
     })
 
     return {
-      photos, loading, error, months, years, railYears, topYear, startAt, sentinel, scrollEl, onThisDay, otdTitle, jumpToPhoto, albumFor, countLabel,
-      viewerList, viewerIndex, openViewer, formatDay, monthName, loadThumb, jumpTo, jumpToYear, jumpToMonth, toggleYear, openYear, dayRows,
-      rescan, retry, thumbSrc, ensurePreview, ensureOriginal, spaces, space, onSpaceChange
+      photos,
+      loading,
+      error,
+      months,
+      years,
+      railYears,
+      topYear,
+      startAt,
+      sentinel,
+      scrollEl,
+      onThisDay,
+      otdTitle,
+      jumpToPhoto,
+      albumFor,
+      countLabel,
+      viewerList,
+      viewerIndex,
+      openViewer,
+      formatDay,
+      monthName,
+      loadThumb,
+      jumpTo,
+      jumpToYear,
+      jumpToMonth,
+      toggleYear,
+      openYear,
+      dayRows,
+      rescan,
+      retry,
+      thumbSrc,
+      ensurePreview,
+      ensureOriginal,
+      spaces,
+      space,
+      onSpaceChange
     }
   }
 })
 </script>
 
 <style scoped>
-.photos-view { display: flex; flex-direction: column; height: 100%; }
-.photos-toolbar {
-  display: flex; align-items: center; gap: 16px;
-  padding: 8px 16px; border-bottom: 1px solid var(--oc-role-outline-variant, #bfc8cc);
+.photos-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
-.photos-title { font-size: 1.1rem; font-weight: 600; margin: 0; }
-.photos-progress, .photos-count { font-size: 0.8rem; color: var(--oc-role-on-surface-variant, #40484c); }
+.photos-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--oc-role-outline-variant, #bfc8cc);
+}
+.photos-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0;
+}
+.photos-progress,
+.photos-count {
+  font-size: 0.8rem;
+  color: var(--oc-role-on-surface-variant, #40484c);
+}
 .photos-space {
-  margin-left: auto; max-width: 220px; padding: 4px 8px; font-size: 0.8rem;
-  color: var(--oc-role-on-surface, inherit); background: var(--oc-role-surface, #fff);
-  border: 1px solid var(--oc-role-outline-variant, #bfc8cc); border-radius: 6px;
+  margin-left: auto;
+  max-width: 220px;
+  padding: 4px 8px;
+  font-size: 0.8rem;
+  color: var(--oc-role-on-surface, inherit);
+  background: var(--oc-role-surface, #fff);
+  border: 1px solid var(--oc-role-outline-variant, #bfc8cc);
+  border-radius: 6px;
 }
 .photos-error {
   display: flex;
@@ -366,96 +478,241 @@ export default defineComponent({
   background: var(--oc-role-error-container, #ffdad6);
   color: var(--oc-role-on-error-container, #410002);
 }
-.photos-error-text { flex: 1; }
-.photos-empty {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 32px; text-align: center; color: var(--oc-role-on-surface-variant, #40484c);
+.photos-error-text {
+  flex: 1;
 }
-.photos-empty p { margin: 0; }
-.photos-body { flex: 1; min-height: 0; display: flex; }
-.photos-scroll { flex: 1; overflow-y: auto; padding: 0 8px; scrollbar-gutter: stable; }
+.photos-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px;
+  text-align: center;
+  color: var(--oc-role-on-surface-variant, #40484c);
+}
+.photos-empty p {
+  margin: 0;
+}
+.photos-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.photos-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 8px;
+  scrollbar-gutter: stable;
+}
 /* Barra de desplazamiento visible: el host usa barras superpuestas que solo
    aparecen al hacer scroll, y en una biblioteca grande parece que la vista no
    tiene scroll. */
-.photos-scroll { scrollbar-width: thin; scrollbar-color: var(--oc-role-outline-variant, #bfc8cc) transparent; }
-.photos-scroll::-webkit-scrollbar { width: 10px; }
-.photos-scroll::-webkit-scrollbar-track { background: transparent; }
+.photos-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--oc-role-outline-variant, #bfc8cc) transparent;
+}
+.photos-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+.photos-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
 .photos-scroll::-webkit-scrollbar-thumb {
   background: var(--oc-role-outline-variant, #bfc8cc);
   border-radius: 6px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
-.photos-scroll::-webkit-scrollbar-thumb:hover { background: var(--oc-role-outline, #70787c); background-clip: content-box; }
+.photos-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--oc-role-outline, #70787c);
+  background-clip: content-box;
+}
 
 /* On this day */
-.otd-block { padding: 8px 4px 4px; }
-.otd-title { margin: 0 0 6px; font-size: 0.95rem; font-weight: 700; }
-.otd { display: flex; gap: 8px; overflow-x: auto; padding: 0 0 6px; }
-.otd-card {
-  position: relative; flex: 0 0 auto; width: 150px; height: 110px; padding: 0; border: 0;
-  border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--oc-role-surface-container, #f6f8fa);
+.otd-block {
+  padding: 8px 4px 4px;
 }
-.otd-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.otd-title {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.otd {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 0 6px;
+}
+.otd-card {
+  position: relative;
+  flex: 0 0 auto;
+  width: 150px;
+  height: 110px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--oc-role-surface-container, #f6f8fa);
+}
+.otd-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .otd-label {
-  position: absolute; left: 6px; bottom: 6px; color: #fff; font-size: 0.78rem; font-weight: 600;
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
   text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75);
 }
 
 .photos-month-header {
-  position: sticky; top: 0; z-index: 2; margin: 0; padding: 10px 4px 6px;
-  font-size: 1rem; font-weight: 700; text-transform: capitalize;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 10px 4px 6px;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: capitalize;
   background: var(--oc-role-surface, #fff);
 }
 .photos-day-header {
-  position: sticky; top: 36px; z-index: 1; margin: 0; padding: 6px 0;
-  font-size: 0.8rem; font-weight: 500; text-transform: none;
+  position: sticky;
+  top: 36px;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-transform: none;
   background: var(--oc-role-surface, #fff);
 }
-.photos-day-header::first-letter { text-transform: uppercase; }
-.photos-day-header span { color: var(--oc-role-on-surface-variant, #40484c); margin-left: 0.5em; }
-.photos-rows { display: flex; flex-direction: column; gap: 3px; padding-bottom: 6px; }
-.photos-row { display: flex; gap: 3px; }
+.photos-day-header::first-letter {
+  text-transform: uppercase;
+}
+.photos-day-header span {
+  color: var(--oc-role-on-surface-variant, #40484c);
+  margin-left: 0.5em;
+}
+.photos-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-bottom: 6px;
+}
+.photos-row {
+  display: flex;
+  gap: 3px;
+}
 .photos-cell {
-  position: relative; flex: 0 0 auto;
-  background: var(--oc-role-surface-container, #f6f8fa); overflow: hidden;
+  position: relative;
+  flex: 0 0 auto;
+  background: var(--oc-role-surface-container, #f6f8fa);
+  overflow: hidden;
 }
 .photos-item {
-  display: block; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
   background: none;
 }
-.photos-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photos-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .photos-video-badge {
-  position: absolute; right: 4px; bottom: 4px; font-size: 0.7rem; color: #fff;
-  background: rgba(0, 0, 0, 0.55); border-radius: 4px; padding: 1px 6px;
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  font-size: 0.7rem;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 4px;
+  padding: 1px 6px;
 }
 .photos-add {
-  position: absolute; right: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center; cursor: pointer; border: 0; padding: 0;
-  background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 1rem; line-height: 1; opacity: 0;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1;
+  opacity: 0;
   transition: opacity 0.12s ease;
 }
 /* Solo se ve al pasar el ratón, pero con el foco del teclado también: si no,
    se tabula a un botón invisible (issue #182). */
 .photos-cell:hover .photos-add,
-.photos-add:focus-visible { opacity: 1; }
-.photos-sentinel { height: 1px; }
+.photos-add:focus-visible {
+  opacity: 1;
+}
+.photos-sentinel {
+  height: 1px;
+}
 
 /* Rewind */
 .rewind {
-  flex: 0 0 48px; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 8px 0; overflow-y: auto; border-left: 1px solid var(--oc-role-outline-variant, #bfc8cc);
+  flex: 0 0 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--oc-role-outline-variant, #bfc8cc);
 }
 .rewind-item {
-  border: 0; background: none; cursor: pointer; font-size: 0.72rem; font-weight: 600;
-  color: var(--oc-role-on-surface-variant, #40484c); padding: 2px 6px; border-radius: 10px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--oc-role-on-surface-variant, #40484c);
+  padding: 2px 6px;
+  border-radius: 10px;
 }
-.rewind-item:hover { background: var(--oc-role-surface-container, #f6f8fa); }
-.rewind-item.active { background: var(--oc-role-primary, #00677f); color: #fff; }
-.rewind-now { font-size: 1rem; }
+.rewind-item:hover {
+  background: var(--oc-role-surface-container, #f6f8fa);
+}
+.rewind-item.active {
+  background: var(--oc-role-primary, #00677f);
+  color: #fff;
+}
+.rewind-now {
+  font-size: 1rem;
+}
 .rewind-month {
-  border: 0; background: none; cursor: pointer; font-size: 0.66rem;
-  color: var(--oc-role-on-surface-variant, #40484c); padding: 1px 4px; border-radius: 8px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 0.66rem;
+  color: var(--oc-role-on-surface-variant, #40484c);
+  padding: 1px 4px;
+  border-radius: 8px;
 }
-.rewind-month:hover { background: var(--oc-role-surface-container, #f6f8fa); color: var(--oc-role-primary, #00677f); }
+.rewind-month:hover {
+  background: var(--oc-role-surface-container, #f6f8fa);
+  color: var(--oc-role-primary, #00677f);
+}
 </style>

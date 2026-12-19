@@ -4,7 +4,10 @@
 // se ve. Un spec que necesite controlar el momento exacto (PhotoThumb.spec.ts)
 // pisa este doble con vi.stubGlobal y su propia versión manual.
 
-type ObserverCallback = (entries: IntersectionObserverEntry[], observer: IntersectionObserver) => void
+type ObserverCallback = (
+  entries: IntersectionObserverEntry[],
+  observer: IntersectionObserver
+) => void
 
 class AutoIntersectionObserver {
   readonly root: Element | null = null

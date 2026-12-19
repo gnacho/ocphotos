@@ -73,11 +73,28 @@ export default defineComponent({
 </script>
 
 <style scoped>
-.file-open-view { height: 100%; }
-.file-open-note {
-  display: flex; align-items: center; justify-content: center;
-  height: 100%; padding: 32px; color: var(--oc-role-on-surface-variant, #40484c);
+.file-open-view {
+  height: 100%;
 }
-.file-open-error { flex-direction: column; gap: 10px; text-align: center; color: var(--oc-role-error, #ba1a1a); }
-.file-open-retry { border: 0; background: none; cursor: pointer; color: var(--oc-role-primary, #00677f); text-decoration: underline; }
+.file-open-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 32px;
+  color: var(--oc-role-on-surface-variant, #40484c);
+}
+.file-open-error {
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  color: var(--oc-role-error, #ba1a1a);
+}
+.file-open-retry {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--oc-role-primary, #00677f);
+  text-decoration: underline;
+}
 </style>

@@ -13,7 +13,9 @@ const repoRoot = join(import.meta.dirname, '../..')
 describe('release documentation', () => {
   it('names the version of ocphotos/package.json', () => {
     const version = pkg.version
-    const stale = DOCS.filter((doc) => !readFileSync(`${repoRoot}/${doc}`, 'utf8').includes(version))
+    const stale = DOCS.filter(
+      (doc) => !readFileSync(`${repoRoot}/${doc}`, 'utf8').includes(version)
+    )
 
     expect(stale, `${DOCS.join(', ')} must mention the released version ${version}`).toEqual([])
   })

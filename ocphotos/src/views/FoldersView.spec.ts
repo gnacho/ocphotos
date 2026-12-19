@@ -62,7 +62,11 @@ const photo = (id: number, isVideo = false): Photo => ({
   archived: false
 })
 
-const listing = (path: string, folders: FolderListing['folders'], assets: Photo[]): FolderListing => ({
+const listing = (
+  path: string,
+  folders: FolderListing['folders'],
+  assets: Photo[]
+): FolderListing => ({
   path,
   folders,
   assets
@@ -78,9 +82,11 @@ const mountView = () =>
 
 beforeEach(() => {
   state.previews.value = {}
-  state.fetchFolder.mockReset().mockResolvedValue(
-    listing('', [{ name: 'Fotos', path: 'Fotos', count: 12 }], [photo(1), photo(2, true)])
-  )
+  state.fetchFolder
+    .mockReset()
+    .mockResolvedValue(
+      listing('', [{ name: 'Fotos', path: 'Fotos', count: 12 }], [photo(1), photo(2, true)])
+    )
   state.fetchSpaces.mockReset().mockResolvedValue([])
   state.ensurePreview.mockReset().mockResolvedValue('')
   state.ensureOriginal.mockReset().mockResolvedValue('')

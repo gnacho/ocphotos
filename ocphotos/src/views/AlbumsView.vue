@@ -7,7 +7,9 @@
         <button class="albums-btn" @click="startCreate" v-text="$gettext('New album')" />
       </template>
       <template v-else>
-        <button class="albums-icon-btn" :aria-label="$gettext('Back')" @click="closeAlbum">‹</button>
+        <button class="albums-icon-btn" :aria-label="$gettext('Back')" @click="closeAlbum">
+          ‹
+        </button>
         <h1 v-text="selected.name" />
         <span class="albums-count" v-text="itemsLabel" />
         <button class="albums-btn" @click="startRename" v-text="$gettext('Rename')" />
@@ -26,7 +28,11 @@
     <div v-else-if="error" class="albums-note albums-error" v-text="error" />
 
     <div v-else-if="selected" class="albums-scroll">
-      <div v-if="selectedAssets.length === 0" class="albums-note" v-text="$gettext('This album is empty')" />
+      <div
+        v-if="selectedAssets.length === 0"
+        class="albums-note"
+        v-text="$gettext('This album is empty')"
+      />
       <div v-else class="albums-grid">
         <div v-for="p in selectedAssets" :key="p.id" class="albums-cell">
           <button class="albums-photo" @click="openPhoto(selectedAssets, p)">
@@ -48,7 +54,13 @@
       <div v-if="albums.length === 0" class="albums-note" v-text="$gettext('No albums yet')" />
       <div v-else class="albums-grid">
         <button v-for="a in albums" :key="a.id" class="albums-card" @click="openAlbum(a)">
-          <photo-thumb v-if="a.coverId" :photo="{ id: a.coverId }" :src="coverSrc(a.coverId)" alt="" @visible="loadThumb" />
+          <photo-thumb
+            v-if="a.coverId"
+            :photo="{ id: a.coverId }"
+            :src="coverSrc(a.coverId)"
+            alt=""
+            @visible="loadThumb"
+          />
           <span class="albums-card-name" v-text="a.name" />
           <span class="albums-card-count" v-text="String(a.count)" />
         </button>
@@ -70,7 +82,13 @@
 <script lang="ts">
 import { computed, defineComponent, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { usePhotoLibrary, errorMessage, Album, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
+import {
+  usePhotoLibrary,
+  errorMessage,
+  Album,
+  Photo,
+  ThumbTarget
+} from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
 import PhotoThumb from '../components/PhotoThumb.vue'
 
@@ -79,11 +97,25 @@ export default defineComponent({
   components: { ViewerOverlay, PhotoThumb },
   setup() {
     const { $gettext } = useGettext()
-    const { fetchAlbums, createAlbum, renameAlbum, deleteAlbum, albumAssets, removeFromAlbum, ensurePreview, ensureOriginal, previews } =
-      usePhotoLibrary()
+    const {
+      fetchAlbums,
+      createAlbum,
+      renameAlbum,
+      deleteAlbum,
+      albumAssets,
+      removeFromAlbum,
+      ensurePreview,
+      ensureOriginal,
+      previews
+    } = usePhotoLibrary()
 
-    const albumsLabel = computed(() => `${albums.value.length} ${$gettext(albums.value.length === 1 ? 'album' : 'albums')}`)
-    const itemsLabel = computed(() => `${selectedAssets.value.length} ${$gettext(selectedAssets.value.length === 1 ? 'item' : 'items')}`)
+    const albumsLabel = computed(
+      () => `${albums.value.length} ${$gettext(albums.value.length === 1 ? 'album' : 'albums')}`
+    )
+    const itemsLabel = computed(
+      () =>
+        `${selectedAssets.value.length} ${$gettext(selectedAssets.value.length === 1 ? 'item' : 'items')}`
+    )
 
     const albums = ref<Album[]>([])
     const loading = ref(true)
@@ -192,63 +224,183 @@ export default defineComponent({
     onMounted(load)
 
     return {
-      albums, albumsLabel, itemsLabel, loading, error, selected, selectedAssets, dialog, dialogName,
-      viewerList, viewerIndex, thumbSrc, coverSrc,
-      openAlbum, closeAlbum, startCreate, startRename, confirmDialog, doDelete, remove, openPhoto, loadThumb,
-      ensurePreview, ensureOriginal
+      albums,
+      albumsLabel,
+      itemsLabel,
+      loading,
+      error,
+      selected,
+      selectedAssets,
+      dialog,
+      dialogName,
+      viewerList,
+      viewerIndex,
+      thumbSrc,
+      coverSrc,
+      openAlbum,
+      closeAlbum,
+      startCreate,
+      startRename,
+      confirmDialog,
+      doDelete,
+      remove,
+      openPhoto,
+      loadThumb,
+      ensurePreview,
+      ensureOriginal
     }
   }
 })
 </script>
 
 <style scoped>
-.albums-view { display: flex; flex-direction: column; height: 100%; }
+.albums-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
 .albums-toolbar {
-  display: flex; align-items: center; gap: 12px;
-  padding: 8px 16px; border-bottom: 1px solid var(--oc-role-outline-variant, #bfc8cc);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--oc-role-outline-variant, #bfc8cc);
 }
-.albums-toolbar h1 { font-size: 1.1rem; font-weight: 600; margin: 0; }
-.albums-count { font-size: 0.8rem; color: var(--oc-role-on-surface-variant, #40484c); }
+.albums-toolbar h1 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0;
+}
+.albums-count {
+  font-size: 0.8rem;
+  color: var(--oc-role-on-surface-variant, #40484c);
+}
 .albums-btn {
-  margin-left: auto; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+  margin-left: auto;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
   border: 1px solid var(--oc-role-outline-variant, #bfc8cc);
-  background: var(--oc-role-surface, #fff); color: var(--oc-role-on-surface, #191c1d);
-}
-.albums-btn + .albums-btn { margin-left: 0; }
-.albums-btn:hover { background: var(--oc-role-surface-container, #f6f8fa); }
-.albums-btn-primary { background: var(--oc-role-primary, #00677f); color: #fff; border-color: transparent; }
-.albums-icon-btn {
-  border: 0; background: none; cursor: pointer; font-size: 1.4rem; line-height: 1;
+  background: var(--oc-role-surface, #fff);
   color: var(--oc-role-on-surface, #191c1d);
 }
-.albums-dialog { display: flex; gap: 8px; padding: 10px 16px; }
+.albums-btn + .albums-btn {
+  margin-left: 0;
+}
+.albums-btn:hover {
+  background: var(--oc-role-surface-container, #f6f8fa);
+}
+.albums-btn-primary {
+  background: var(--oc-role-primary, #00677f);
+  color: #fff;
+  border-color: transparent;
+}
+.albums-icon-btn {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--oc-role-on-surface, #191c1d);
+}
+.albums-dialog {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px;
+}
 .albums-input {
-  flex: 1; max-width: 320px; padding: 7px 10px; border-radius: 8px; font-size: 0.9rem;
+  flex: 1;
+  max-width: 320px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.9rem;
   border: 1px solid var(--oc-role-outline-variant, #bfc8cc);
-  background: var(--oc-role-surface, #fff); color: var(--oc-role-on-surface, #191c1d);
+  background: var(--oc-role-surface, #fff);
+  color: var(--oc-role-on-surface, #191c1d);
 }
-.albums-note { padding: 32px; text-align: center; color: var(--oc-role-on-surface-variant, #40484c); }
-.albums-error { color: var(--oc-role-error, #ba1a1a); }
-.albums-scroll { flex: 1; overflow-y: auto; padding: 12px 16px; }
-.albums-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.albums-note {
+  padding: 32px;
+  text-align: center;
+  color: var(--oc-role-on-surface-variant, #40484c);
+}
+.albums-error {
+  color: var(--oc-role-error, #ba1a1a);
+}
+.albums-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 16px;
+}
+.albums-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
 .albums-card {
-  position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; cursor: pointer;
-  overflow: hidden; background: var(--oc-role-surface-container, #f6f8fa);
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  overflow: hidden;
+  background: var(--oc-role-surface-container, #f6f8fa);
 }
-.albums-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.albums-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .albums-card-name {
-  position: absolute; left: 8px; bottom: 20px; color: #fff; font-weight: 600; font-size: 0.9rem;
+  position: absolute;
+  left: 8px;
+  bottom: 20px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.9rem;
   text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75);
 }
 .albums-card-count {
-  position: absolute; left: 8px; bottom: 5px; color: #ddd; font-size: 0.75rem;
+  position: absolute;
+  left: 8px;
+  bottom: 5px;
+  color: #ddd;
+  font-size: 0.75rem;
   text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75);
 }
-.albums-cell { position: relative; aspect-ratio: 1; }
-.albums-photo { width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer; overflow: hidden; background: var(--oc-role-surface-container, #f6f8fa); }
-.albums-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.albums-cell {
+  position: relative;
+  aspect-ratio: 1;
+}
+.albums-photo {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  overflow: hidden;
+  background: var(--oc-role-surface-container, #f6f8fa);
+}
+.albums-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .albums-remove {
-  position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border: 0; border-radius: 50%;
-  cursor: pointer; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 1rem; line-height: 1;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1;
 }
 </style>
