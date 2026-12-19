@@ -3,19 +3,18 @@
     <div class="folders-toolbar">
       <h1 v-text="$gettext('Folders')" />
       <select
-        v-if="spaces.length > 1"
+        v-if="spaceOptions.length > 1"
         class="folders-space"
         :aria-label="$gettext('Space')"
         :title="$gettext('Space')"
         :value="space"
         @change="onSpaceChange"
       >
-        <option value="" v-text="$gettext('Personal space')" />
-        <option v-for="s in spaces" :key="s.id" :value="s.id" v-text="`${s.name} (${s.count})`" />
+        <option v-for="o in spaceOptions" :key="o.value" :value="o.value" v-text="o.label" />
       </select>
       <nav class="folders-crumbs">
         <button class="folders-crumb" @click="go('')" v-text="rootLabel" />
-        <template v-for="(seg, i) in segments" :key="i">
+        <template v-for="(seg, i) in segments" :key="segments.slice(0, i + 1).join('/')">
           <span class="folders-sep">/</span>
           <button class="folders-crumb" @click="go(segments.slice(0, i + 1).join('/'))" v-text="seg" />
         </template>
@@ -84,9 +83,20 @@ export default defineComponent({
     const spaces = ref<Space[]>([])
     const space = ref('')
     const { $gettext } = useGettext()
+    // '' es el personal para el backend (compatibilidad con el cliente de un solo
+    // espacio), así que la opción del espacio personal lleva ese value en vez de
+    // su id: antes se pintaban las dos y el personal salía duplicado (issue #181).
+    const personalSpace = computed(() => spaces.value.find((s) => s.type === 'personal'))
+    const spaceOptions = computed(() =>
+      spaces.value.map((s) => ({
+        value: s === personalSpace.value ? '' : s.id,
+        label: `${s.name} (${s.count})`
+      }))
+    )
     const rootLabel = computed(() => {
-      if (!space.value) return $gettext('Personal space')
-      const found = spaces.value.find((s) => s.id === space.value)
+      const found = space.value
+        ? spaces.value.find((s) => s.id === space.value)
+        : personalSpace.value
       return found ? found.name : $gettext('Personal space')
     })
 
@@ -135,13 +145,16 @@ export default defineComponent({
       } catch {
         /* sin selector de espacio si el backend no lo sirve */
       }
+      // Quien no tiene fotos en su espacio personal arrancaba en una carpeta vacía
+      // y, con un solo espacio, sin selector con el que salir de ahí (issue #181).
+      if (!personalSpace.value && spaces.value.length > 0) space.value = spaces.value[0].id
       void load('')
     })
 
     return {
       loading, error, folders, assets, segments, viewerList, viewerIndex,
       thumbSrc, go, openPhoto, onImgError, ensurePreview, ensureOriginal,
-      spaces, space, onSpaceChange, rootLabel
+      spaces, space, spaceOptions, onSpaceChange, rootLabel
     }
   }
 })

@@ -177,8 +177,24 @@ export default defineComponent({
       a.remove()
     }
 
+    // Un modal abierto o un campo de texto con el foco se quedan las teclas: sin
+    // esto, mover el cursor dentro del nombre de un álbum nuevo navegaba de foto
+    // y el álbum acababa aplicándose a otra (issue #175).
+    const keysTaken = (e: KeyboardEvent): boolean => {
+      if (pickerOpen.value) return true
+      const t = e.target as HTMLElement | null
+      if (!t) return false
+      return t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable
+    }
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') emit('close')
+      if (e.key === 'Escape') {
+        // Escape cierra primero el modal, no el visor entero.
+        if (pickerOpen.value) pickerOpen.value = false
+        else emit('close')
+        return
+      }
+      if (keysTaken(e)) return
       if (e.key === 'ArrowRight' && props.index < props.photos.length - 1) emit('navigate', props.index + 1)
       if (e.key === 'ArrowLeft' && props.index > 0) emit('navigate', props.index - 1)
     }

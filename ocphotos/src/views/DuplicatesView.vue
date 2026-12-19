@@ -12,7 +12,7 @@
     <div v-else-if="groups.length === 0" class="dup-note" v-text="$gettext('No duplicates found')" />
 
     <div v-else class="dup-scroll">
-      <section v-for="(group, gi) in groups" :key="gi" class="dup-group">
+      <section v-for="(group, gi) in groups" :key="groupKey(group)" class="dup-group">
         <div class="dup-grid">
           <div v-for="p in group" :key="p.id" class="dup-cell">
             <button class="dup-photo" @click="openViewer(group, p)">
@@ -73,6 +73,10 @@ export default defineComponent({
       }
     }
 
+    // Clave por contenido: con el índice, archivar el primer grupo hacía que el
+    // siguiente reutilizara su <section> en vez de desmontarla (issue #183).
+    const groupKey = (group: Photo[]) => group.map((p) => p.id).join('-')
+
     const archive = async (p: Photo, gi: number) => {
       error.value = null
       try {
@@ -98,7 +102,7 @@ export default defineComponent({
 
     onMounted(scan)
 
-    return { loading, error, groups, groupsLabel, pending, viewerList, viewerIndex, thumbSrc, scan, archive, openViewer, onImgError, ensurePreview, ensureOriginal }
+    return { loading, error, groups, groupsLabel, groupKey, pending, viewerList, viewerIndex, thumbSrc, scan, archive, openViewer, onImgError, ensurePreview, ensureOriginal }
   }
 })
 </script>

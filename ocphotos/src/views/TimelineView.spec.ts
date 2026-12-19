@@ -290,7 +290,7 @@ describe('TimelineView', () => {
     expect(months).toHaveLength(1)
 
     await months[0].trigger('click')
-    expect(lib.jumpTo).toHaveBeenCalledWith(Math.floor(Date.UTC(2024, 3, 0, 23, 59, 59) / 1000))
+    expect(lib.jumpTo).toHaveBeenCalledWith(Math.floor(new Date(2024, 3, 0, 23, 59, 59).getTime() / 1000))
 
     await yearButton!.trigger('click')
     expect(wrapper.findAll('.rewind-month')).toHaveLength(0)

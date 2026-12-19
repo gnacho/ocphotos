@@ -258,17 +258,21 @@ export default defineComponent({
       openYear.value = openYear.value === year ? null : year
     }
 
+    // Hora local, no UTC: el agrupado por meses y días usa getFullYear/getMonth,
+    // así que un corte en UTC desplazaba el salto un día en UTC+1/+2 y el timeline
+    // abría con la cabecera del mes siguiente (issue #183).
     const jumpToYear = (year: number) => {
-      void jumpTo(Math.floor(Date.UTC(year, 11, 31, 23, 59, 59) / 1000))
+      void jumpTo(Math.floor(new Date(year, 11, 31, 23, 59, 59).getTime() / 1000))
     }
     const jumpToMonth = (year: number, month: number) => {
-      void jumpTo(Math.floor(Date.UTC(year, month, 0, 23, 59, 59) / 1000))
+      void jumpTo(Math.floor(new Date(year, month, 0, 23, 59, 59).getTime() / 1000))
     }
     const jumpToPhoto = (p: Photo): void => {
       void jumpTo(p.takenAt)
     }
 
     let ro: ResizeObserver | null = null
+    let obs: IntersectionObserver | null = null
     onMounted(async () => {
       await init()
       startWatching()
@@ -297,7 +301,7 @@ export default defineComponent({
         ro = new ResizeObserver(measure)
         ro.observe(scrollEl.value)
       }
-      const obs = new IntersectionObserver(
+      obs = new IntersectionObserver(
         (entries) => {
           if (entries[0].isIntersecting && !exhausted.value) void loadMore()
         },
@@ -308,6 +312,7 @@ export default defineComponent({
 
     onBeforeUnmount(() => {
       ro?.disconnect()
+      obs?.disconnect()
       // Cierra el stream de avisos: al volver a la vista se reabre.
       stopWatching()
     })
