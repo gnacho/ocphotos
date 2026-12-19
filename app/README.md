@@ -1,12 +1,35 @@
 # ocphotos - app standalone (React)
 
 PWA de fotos construida con React 19, TypeScript, Vite 8, Tailwind 4 y shadcn/ui.
-Ofrece el mismo producto que la extensión nativa (`ocphotos/`) pero **fuera de
-OpenCloud**: se abre en su propio host o embebida por iframe en otra página.
+Se abre **fuera de OpenCloud**: en su propio host o embebida por iframe en otra
+página.
 
 El índice de fotos y las miniaturas los sirve el módulo `photos` de
 [ocapps](https://github.com/gnacho/ocapps), el mismo proceso que atiende a la
 extensión nativa. Este paquete no contiene backend.
+
+## Qué cubre y qué no
+
+**No es equivalente a la extensión nativa de `ocphotos/`.** Contra el servicio
+consume siete endpoints (`assets`, `assets/{id}/thumb`, `assets/{id}/original`,
+`assets/{id}/favorite`, `geo`, `memories/on-this-day`, `stats`); la extensión
+pasa de treinta. Lo que falta no está escondido: sencillamente no se ha
+construido aquí.
+
+| Función | Demo | OpenCloud directo | Servicio |
+|---|---|---|---|
+| Timeline por días, búsqueda y paginación | sí | sí | sí |
+| Visor con pie de fecha y cámara | sí | sí | sí |
+| Recuerdos ("hace N años") | sí | sí | sí |
+| Mapa de fotos con coordenadas | sí | sí | sí |
+| Favoritos | sí | sí | sí |
+| Carpetas | sí, derivadas del path en el navegador | igual | igual |
+| Álbumes | sí, los de ejemplo | sí, los de ejemplo | **no**, avisa en pantalla |
+| Personas | sí, las de ejemplo | **no**, pendiente del servicio ML | **no** |
+| Etiquetas, lugares con nombre, duplicados, archivo, espacios, calendario del timeline, vídeo por URL firmada | **no** | **no** | **no** |
+
+Si lo que se busca es el producto completo, la extensión nativa es la que lo
+tiene; esta app es un cliente reducido para usarlo fuera de OpenCloud.
 
 ## Modos de conexión
 

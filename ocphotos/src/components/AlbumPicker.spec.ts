@@ -139,7 +139,7 @@ describe('AlbumPicker', () => {
     const wrapper = mountPicker()
     await flush()
 
-    expect(wrapper.text()).toContain('The albums could not be loaded.')
+    expect(wrapper.text()).toContain('The albums could not be loaded')
     expect(wrapper.text()).not.toContain('No albums yet')
     expect(wrapper.find('.ap-error').text()).toContain('500')
     expect(wrapper.find('.ap-x').exists()).toBe(true)
@@ -180,6 +180,48 @@ describe('AlbumPicker', () => {
     expect(wrapper.find('.ap-error').text()).toContain('500')
     // El nombre sigue escrito: reintentar no obliga a teclearlo otra vez.
     expect((wrapper.find('.ap-input').element as HTMLInputElement).value).toBe('Trip')
+  })
+
+  it('is announced as a named dialog and takes the focus', async () => {
+    library.fetchAlbums.mockResolvedValue([{ id: 2, name: 'Summer', count: 1 }])
+    const wrapper = mount(AlbumPicker as unknown as Component, {
+      props: { assetId: 7 },
+      attachTo: document.body,
+      global: { mocks: { $gettext: (m: string) => m } }
+    })
+    await flush()
+
+    const modal = wrapper.find('.ap-modal')
+    expect(modal.attributes('aria-labelledby')).toBe('ap-title')
+    expect(wrapper.find('#ap-title').text()).toBe('Add to album')
+    expect(document.activeElement).toBe(modal.element)
+
+    // La selección se transmitía solo por una clase CSS.
+    const item = wrapper.find('.ap-item')
+    expect(item.attributes('aria-pressed')).toBe('false')
+    await item.trigger('click')
+    expect(wrapper.find('.ap-item').attributes('aria-pressed')).toBe('true')
+
+    wrapper.unmount()
+  })
+
+  it('closes with Escape and keeps Tab inside the dialog', async () => {
+    library.fetchAlbums.mockResolvedValue([{ id: 2, name: 'Summer', count: 1 }])
+    const wrapper = mount(AlbumPicker as unknown as Component, {
+      props: { assetId: 7 },
+      attachTo: document.body,
+      global: { mocks: { $gettext: (m: string) => m } }
+    })
+    await flush()
+
+    // Shift+Tab desde el propio diálogo salta al último elemento en vez de salir.
+    await wrapper.find('.ap-modal').trigger('keydown', { key: 'Tab', shiftKey: true })
+    expect(wrapper.find('.ap-modal').element.contains(document.activeElement)).toBe(true)
+
+    await wrapper.find('.ap-modal').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.emitted('close')).toHaveLength(1)
+
+    wrapper.unmount()
   })
 
   it('does not create a second album when only the add failed', async () => {

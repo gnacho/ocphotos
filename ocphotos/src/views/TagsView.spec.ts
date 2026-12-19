@@ -130,6 +130,34 @@ describe('TagsView', () => {
     expect(wrapper.findAll('.tags-photo')).toHaveLength(2)
   })
 
+  it('shows the loading state while the photos of the tag arrive', async () => {
+    let release: (photos: Photo[]) => void = () => {}
+    state.tagAssets.mockReturnValue(new Promise<Photo[]>((resolve) => (release = resolve)))
+    const wrapper = mountView()
+    await flush()
+
+    await wrapper.findAll('.tags-chip')[0].trigger('click')
+    await flush()
+
+    expect(wrapper.find('.tags-note').text()).toBe('Loading…')
+    expect(wrapper.findAll('.tags-photo')).toHaveLength(0)
+
+    release([photo(5)])
+    await flush()
+    expect(wrapper.findAll('.tags-photo')).toHaveLength(1)
+  })
+
+  it('says so when the tag has no photos instead of showing a mute screen', async () => {
+    state.tagAssets.mockResolvedValue([])
+    const wrapper = mountView()
+    await flush()
+
+    await wrapper.findAll('.tags-chip')[0].trigger('click')
+    await flush()
+
+    expect(wrapper.text()).toContain('No photos with this tag')
+  })
+
   it('asks for a 400px preview of the photos of the opened tag', async () => {
     const wrapper = mountView()
     await flush()

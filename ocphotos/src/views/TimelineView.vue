@@ -53,17 +53,29 @@
             <h3 class="photos-day-header">{{ formatDay(day.date) }} <span>{{ day.photos.length }}</span></h3>
             <div class="photos-rows">
               <div v-for="(row, ri) in dayRows(day.photos)" :key="ri" class="photos-row">
-                <button
+                <!-- "Add to album" era un <span role="button"> DENTRO del botón de
+                     la celda: HTML inválido, sin tabindex y sin teclado, así que
+                     solo existía para el ratón. Ahora son dos botones hermanos
+                     dentro de la celda (issue #182). -->
+                <div
                   v-for="it in row"
                   :key="it.photo.id"
-                  class="photos-item"
+                  class="photos-cell"
                   :style="{ width: it.width + 'px', height: it.height + 'px' }"
-                  @click="openViewer(day.photos, it.photo)"
                 >
-                  <photo-thumb :photo="it.photo" :src="thumbSrc(it.photo)" :alt="it.photo.name" @visible="loadThumb" />
+                  <button class="photos-item" @click="openViewer(day.photos, it.photo)">
+                    <photo-thumb :photo="it.photo" :src="thumbSrc(it.photo)" :alt="it.photo.name" @visible="loadThumb" />
+                  </button>
                   <span v-if="it.photo.isVideo" class="photos-video-badge">▶</span>
-                  <span class="photos-add" :title="$gettext('Add to album')" role="button" @click.stop="albumFor = it.photo">+</span>
-                </button>
+                  <button
+                    class="photos-add"
+                    :title="$gettext('Add to album')"
+                    :aria-label="$gettext('Add to album')"
+                    @click="albumFor = it.photo"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -236,7 +248,7 @@ export default defineComponent({
 
     const dayRows = (list: Photo[]) => layoutRows(list)
 
-    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`]
+    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`] ?? ''
 
     /**
      * Cada celda pide su miniatura al acercarse a la pantalla. Antes se pedían
@@ -404,9 +416,13 @@ export default defineComponent({
 .photos-day-header span { color: var(--oc-role-on-surface-variant, #40484c); margin-left: 0.5em; }
 .photos-rows { display: flex; flex-direction: column; gap: 3px; padding-bottom: 6px; }
 .photos-row { display: flex; gap: 3px; }
-.photos-item {
-  position: relative; flex: 0 0 auto; padding: 0; border: 0; cursor: pointer;
+.photos-cell {
+  position: relative; flex: 0 0 auto;
   background: var(--oc-role-surface-container, #f6f8fa); overflow: hidden;
+}
+.photos-item {
+  display: block; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer;
+  background: none;
 }
 .photos-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photos-video-badge {
@@ -415,11 +431,14 @@ export default defineComponent({
 }
 .photos-add {
   position: absolute; right: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; border: 0; padding: 0;
   background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 1rem; line-height: 1; opacity: 0;
   transition: opacity 0.12s ease;
 }
-.photos-item:hover .photos-add { opacity: 1; }
+/* Solo se ve al pasar el ratón, pero con el foco del teclado también: si no,
+   se tabula a un botón invisible (issue #182). */
+.photos-cell:hover .photos-add,
+.photos-add:focus-visible { opacity: 1; }
 .photos-sentinel { height: 1px; }
 
 /* Rewind */

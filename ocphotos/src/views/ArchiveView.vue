@@ -15,7 +15,14 @@
           <button class="arch-photo" @click="openViewer(p)">
             <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
           </button>
-          <button class="arch-restore" :title="$gettext('Unarchive')" @click="unarchive(p)">↩</button>
+          <button
+            class="arch-restore"
+            :title="$gettext('Unarchive')"
+            :aria-label="$gettext('Unarchive')"
+            @click="unarchive(p)"
+          >
+            ↩
+          </button>
         </div>
       </div>
     </div>
@@ -52,7 +59,7 @@ export default defineComponent({
     const viewerIndex = ref(0)
 
     const itemsLabel = computed(() => `${photos.value.length} ${$gettext(photos.value.length === 1 ? 'item' : 'items')}`)
-    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`]
+    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`] ?? ''
 
     const load = async () => {
       loading.value = true

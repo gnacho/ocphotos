@@ -32,7 +32,14 @@
           <button class="albums-photo" @click="openPhoto(selectedAssets, p)">
             <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
           </button>
-          <button class="albums-remove" :title="$gettext('Remove from album')" @click="remove(p)">×</button>
+          <button
+            class="albums-remove"
+            :title="$gettext('Remove from album')"
+            :aria-label="$gettext('Remove from album')"
+            @click="remove(p)"
+          >
+            ×
+          </button>
         </div>
       </div>
     </div>
@@ -88,8 +95,8 @@ export default defineComponent({
     const viewerList = ref<Photo[] | null>(null)
     const viewerIndex = ref(0)
 
-    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`]
-    const coverSrc = (id: number) => previews.value[`${id}|400`]
+    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`] ?? ''
+    const coverSrc = (id: number) => previews.value[`${id}|400`] ?? ''
 
     const load = async () => {
       loading.value = true

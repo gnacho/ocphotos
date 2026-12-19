@@ -140,6 +140,36 @@ describe('PlacesView', () => {
     expect(state.ensurePreview).toHaveBeenCalledWith(photo(5), 400)
   })
 
+  it('shows the loading state while the photos of the place arrive', async () => {
+    let release: (photos: Photo[]) => void = () => {}
+    state.placeAssets.mockReturnValue(new Promise<Photo[]>((resolve) => (release = resolve)))
+    const wrapper = mountView()
+    await flush()
+
+    await wrapper.findAll('.places-card')[0].trigger('click')
+    await flush()
+
+    // Antes entraba en el detalle con la lista vacía: "0 items" y rejilla en
+    // blanco durante toda la petición.
+    expect(wrapper.find('.places-note').text()).toBe('Loading…')
+    expect(wrapper.findAll('.places-photo')).toHaveLength(0)
+
+    release([photo(5)])
+    await flush()
+    expect(wrapper.findAll('.places-photo')).toHaveLength(1)
+  })
+
+  it('says so when the place has no photos instead of showing a mute screen', async () => {
+    state.placeAssets.mockResolvedValue([])
+    const wrapper = mountView()
+    await flush()
+
+    await wrapper.findAll('.places-card')[0].trigger('click')
+    await flush()
+
+    expect(wrapper.text()).toContain('No photos in this place')
+  })
+
   it('titles an unnamed place with its coordinates', async () => {
     const wrapper = mountView()
     await flush()

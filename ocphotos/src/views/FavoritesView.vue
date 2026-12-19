@@ -50,7 +50,7 @@ export default defineComponent({
     const viewerList = ref<Photo[] | null>(null)
     const viewerIndex = ref(0)
 
-    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`]
+    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`] ?? ''
 
     const openViewer = (i: number) => {
       viewerList.value = photos.value

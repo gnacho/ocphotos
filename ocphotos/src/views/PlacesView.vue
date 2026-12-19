@@ -16,7 +16,9 @@
     <div v-else-if="error" class="places-note places-error" v-text="error" />
 
     <div v-else-if="selected" class="places-scroll">
-      <div class="places-grid">
+      <!-- Un lugar sin resultados dejaba la pantalla muda (issue #183). -->
+      <div v-if="selectedAssets.length === 0" class="places-note" v-text="$gettext('No photos in this place')" />
+      <div v-else class="places-grid">
         <button v-for="p in selectedAssets" :key="p.id" class="places-photo" @click="openPhoto(selectedAssets, p)">
           <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
         </button>
@@ -71,8 +73,8 @@ export default defineComponent({
     const viewerList = ref<Photo[] | null>(null)
     const viewerIndex = ref(0)
 
-    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`]
-    const coverSrc = (id: number) => previews.value[`${id}|400`]
+    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`] ?? ''
+    const coverSrc = (id: number) => previews.value[`${id}|400`] ?? ''
     const coords = (pl: Place) => `${pl.lat.toFixed(2)}, ${pl.lon.toFixed(2)}`
 
     const load = async () => {
@@ -90,11 +92,17 @@ export default defineComponent({
     const openPlace = async (pl: Place) => {
       selected.value = pl
       error.value = null
+      // Sin tocar `loading`, el detalle entraba con la lista vacía: cabecera a
+      // "0 items" y rejilla en blanco durante toda la petición (issue #183).
+      selectedAssets.value = []
+      loading.value = true
       try {
         selectedAssets.value = await placeAssets(pl.lat, pl.lon)
       } catch (e) {
         error.value = errorMessage(e)
         selectedAssets.value = []
+      } finally {
+        loading.value = false
       }
     }
 

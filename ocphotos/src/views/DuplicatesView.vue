@@ -18,7 +18,14 @@
             <button class="dup-photo" @click="openViewer(group, p)">
               <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
             </button>
-            <button class="dup-arch" :title="$gettext('Archive')" @click="archive(p, gi)">⌦</button>
+            <button
+              class="dup-arch"
+              :title="$gettext('Archive')"
+              :aria-label="$gettext('Archive')"
+              @click="archive(p, gi)"
+            >
+              ⌦
+            </button>
           </div>
         </div>
       </section>
@@ -57,7 +64,7 @@ export default defineComponent({
     const viewerIndex = ref(0)
 
     const groupsLabel = computed(() => `${groups.value.length} ${$gettext(groups.value.length === 1 ? 'group' : 'groups')}`)
-    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`]
+    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`] ?? ''
 
     const scan = async () => {
       loading.value = true

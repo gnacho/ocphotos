@@ -230,10 +230,10 @@ export default defineWebApplication({
         // consume la sidebar derecha de Files (id "global.files.sidebar", ver
         // FileSideBar en @opencloud-eu/web-pkg) y su contexto son recursos WebDAV
         // (space/currentFolder/selectedResources), no el asset de la app. Para
-        // usarlo haría falta resolver path DAV -> id de asset, que es justo lo que
-        // aportará el endpoint pendiente GET /api/assets/resolve.
+        // usarlo hay que resolver path DAV -> id de asset, que es lo que hace
+        // GET /api/assets/resolve (ya publicado en ocapps, issue #183).
         //
-        // Migración (cuando exista /api/assets/resolve): añadir aquí un
+        // Migración pendiente: añadir aquí un
         // SidebarPanelExtension cuyo `panel.component` sea PhotoDetailsPanel y cuyo
         // `panel.componentAttrs` resuelva `items[0]` (WebDAV) a un Photo con
         // resolveFromFiles() y lo pase como prop `photo`.

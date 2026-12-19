@@ -1,8 +1,18 @@
 <template>
   <div class="ap-backdrop" @click.self="$emit('close')">
-    <div class="ap-modal" role="dialog" aria-modal="true">
+    <!-- El diálogo se anunciaba sin nombre, no recibía el foco, no se cerraba
+         con Escape y dejaba tabular por detrás (issue #182). -->
+    <div
+      ref="modal"
+      class="ap-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ap-title"
+      tabindex="-1"
+      @keydown="onKeydown"
+    >
       <header class="ap-header">
-        <h2 v-text="$gettext('Add to album')" />
+        <h2 id="ap-title" v-text="$gettext('Add to album')" />
         <button class="ap-x" :aria-label="$gettext('Close')" @click="$emit('close')">×</button>
       </header>
 
@@ -12,7 +22,7 @@
 
       <div class="ap-list">
         <p v-if="loadFailed" class="ap-note">
-          <span v-text="$gettext('The albums could not be loaded.')" />
+          <span v-text="$gettext('The albums could not be loaded')" />
           <button class="ap-retry" @click="load" v-text="$gettext('Retry')" />
         </p>
         <p v-else-if="albums.length === 0" class="ap-note" v-text="$gettext('No albums yet')" />
@@ -21,6 +31,7 @@
           :key="a.id"
           class="ap-item"
           :class="{ sel: selected === a.id }"
+          :aria-pressed="selected === a.id"
           @click="selected = a.id"
         >
           <span v-text="a.name" />
@@ -41,7 +52,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, ref } from 'vue'
+import { defineComponent, nextTick, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { usePhotoLibrary, errorMessage, Album } from '../composables/usePhotoLibrary'
 
@@ -72,7 +83,39 @@ export default defineComponent({
       }
     }
 
-    onMounted(load)
+    const modal = ref<HTMLElement | null>(null)
+
+    onMounted(async () => {
+      // El foco entra en el diálogo: si no, las flechas y el tabulador siguen
+      // actuando sobre la rejilla de detrás (issue #182).
+      await nextTick()
+      modal.value?.focus()
+      await load()
+    })
+
+    /** Escape cierra y el tabulador no sale del diálogo (issue #182). */
+    const onKeydown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        emit('close')
+        return
+      }
+      if (e.key !== 'Tab' || !modal.value) return
+      const focusable = Array.from(
+        modal.value.querySelectorAll<HTMLElement>('button:not([disabled]), input, [href], select, textarea')
+      ).filter((el) => el.tabIndex !== -1)
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const active = document.activeElement
+      if (e.shiftKey && (active === first || active === modal.value)) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
 
     const add = async () => {
       if (!selected.value) return
@@ -116,7 +159,7 @@ export default defineComponent({
       emit('close')
     }
 
-    return { albums, selected, newName, error, loadFailed, load, add, createAndAdd }
+    return { modal, albums, selected, newName, error, loadFailed, load, onKeydown, add, createAndAdd }
   }
 })
 </script>

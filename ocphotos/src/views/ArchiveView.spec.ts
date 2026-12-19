@@ -118,6 +118,14 @@ describe('ArchiveView', () => {
     expect(wrapper.text()).not.toContain('Nothing archived')
   })
 
+  it('names the unarchive button for a screen reader, not only on hover', async () => {
+    const wrapper = mountView()
+    await flush()
+
+    // Solo tenía `title`: un lector de pantalla anunciaba "↩" (issue #182).
+    expect(wrapper.findAll('.arch-restore')[0].attributes('aria-label')).toBe('Unarchive')
+  })
+
   it('restores a photo and drops it from the list', async () => {
     const wrapper = mountView()
     await flush()

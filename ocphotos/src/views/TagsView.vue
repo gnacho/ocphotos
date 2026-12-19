@@ -16,7 +16,9 @@
     <div v-else-if="error" class="tags-note tags-error" v-text="error" />
 
     <div v-else-if="selected" class="tags-scroll">
-      <div class="tags-grid">
+      <!-- Una etiqueta sin resultados dejaba la pantalla muda (issue #183). -->
+      <p v-if="selectedAssets.length === 0" class="tags-note" v-text="$gettext('No photos with this tag')" />
+      <div v-else class="tags-grid">
         <button v-for="p in selectedAssets" :key="p.id" class="tags-photo" @click="openPhoto(selectedAssets, p)">
           <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
         </button>
@@ -69,7 +71,7 @@ export default defineComponent({
 
     const tagsLabel = computed(() => `${tags.value.length} ${$gettext(tags.value.length === 1 ? 'tag' : 'tags')}`)
     const itemsLabel = computed(() => `${selectedAssets.value.length} ${$gettext(selectedAssets.value.length === 1 ? 'item' : 'items')}`)
-    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`]
+    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`] ?? ''
 
     const load = async () => {
       loading.value = true
@@ -86,11 +88,17 @@ export default defineComponent({
     const openTag = async (t: Tag) => {
       selected.value = t.name
       error.value = null
+      // Sin tocar `loading`, el detalle entraba con la lista vacía: cabecera a
+      // "0 items" y rejilla en blanco durante toda la petición (issue #183).
+      selectedAssets.value = []
+      loading.value = true
       try {
         selectedAssets.value = await tagAssets(t.name)
       } catch (e) {
         error.value = errorMessage(e)
         selectedAssets.value = []
+      } finally {
+        loading.value = false
       }
     }
 

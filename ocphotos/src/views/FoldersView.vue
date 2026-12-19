@@ -102,7 +102,7 @@ export default defineComponent({
     })
 
     const segments = computed(() => cwd.value.split('/').filter(Boolean))
-    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`]
+    const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`] ?? ''
 
     const load = async (path: string) => {
       loading.value = true

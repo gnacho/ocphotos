@@ -188,6 +188,30 @@ describe('MemoriesView', () => {
     expect(wrapper.findAll('.memories-year')).toHaveLength(0)
   })
 
+  it('rereads the year when the tab comes back, so a new year does not stay stale', async () => {
+    // El año se leía una vez en setup: una pestaña abierta al cruzar el fin de
+    // año seguía diciendo "hace 2 años" de lo que ya eran 3 (issue #183).
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      vi.setSystemTime(new Date(2026, 5, 15))
+      const old = { ...photo(1, 0), takenAt: new Date(2024, 5, 15).getTime() / 1000 }
+      state.fetchOnThisDay.mockResolvedValue([old])
+      const wrapper = mountView()
+      await flush()
+
+      expect(wrapper.find('.memories-hero img').attributes('alt')).toBe('2 years ago (2024)')
+
+      vi.setSystemTime(new Date(2027, 5, 15))
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flush()
+
+      expect(wrapper.find('.memories-hero img').attributes('alt')).toBe('3 years ago (2024)')
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows the error instead of the empty state when the request fails', async () => {
     state.fetchOnThisDay.mockRejectedValue(new Error('GET /api/on-this-day -> 500'))
     const wrapper = mountView()

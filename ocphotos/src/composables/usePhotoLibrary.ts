@@ -762,7 +762,9 @@ export function usePhotoLibrary() {
    * driveAliasAndItem = "personal/Fotos/IMG.jpg"; fileId = id de OpenCloud.
    * Espera `GET /api/assets/resolve?driveAliasAndItem=...&fileId=...` ->
    * `{ asset: <Asset> }` (404 si el fichero no está indexado). Devuelve null
-   * si el backend no puede resolverlo (endpoint aún por implementar en ocapps).
+   * solo en ese 404; cualquier otro fallo se propaga (issue #178).
+   * El endpoint existe desde hace tiempo en ocapps: lo registra
+   * `internal/photos/api/api.go` junto al resto de rutas de assets.
    */
   const resolveFromFiles = async (driveAliasAndItem: string, fileId?: string): Promise<Photo | null> => {
     const q = new URLSearchParams({ driveAliasAndItem })
