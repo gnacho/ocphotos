@@ -1,0 +1,6 @@
+# Revisions to skip in `git blame`: mechanical reformatting only, no behaviour change.
+# Enable locally with:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style(prettier): apply the project code style to the 31 source files
+bc3f7f0915e10eb5aef47f8cf2f80b382a29b024

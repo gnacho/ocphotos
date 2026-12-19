@@ -26,7 +26,7 @@ const isComponent = (value: unknown) => {
   if (!value || typeof value !== 'object') {
     return false
   }
-  const candidate = value as { render?: unknown, setup?: unknown }
+  const candidate = value as { render?: unknown; setup?: unknown }
   return Boolean(candidate.render || candidate.setup)
 }
 
@@ -53,7 +53,9 @@ describe('route components', () => {
 
     for (const route of lazy) {
       const module = await route.component!()
-      expect(isComponent(module.default), `route ${route.name} does not export a component`).toBe(true)
+      expect(isComponent(module.default), `route ${route.name} does not export a component`).toBe(
+        true
+      )
     }
   })
 

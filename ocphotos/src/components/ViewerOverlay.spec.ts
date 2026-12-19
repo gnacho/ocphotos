@@ -43,7 +43,11 @@ const flush = async () => {
   await nextTick()
 }
 
-const mountViewer = (photos: ReturnType<typeof photo>[], index = 0, over: Record<string, unknown> = {}) => {
+const mountViewer = (
+  photos: ReturnType<typeof photo>[],
+  index = 0,
+  over: Record<string, unknown> = {}
+) => {
   const ensurePreview = vi.fn((p: { id: number }) => Promise.resolve(`blob:preview-${p.id}`))
   const ensureOriginal = vi.fn((p: { id: number }) => Promise.resolve(`blob:original-${p.id}`))
   const wrapper = mount(ViewerOverlay as unknown as Component, {
@@ -85,7 +89,9 @@ describe('ViewerOverlay', () => {
   })
 
   it('shows a video element and signs the stream url for videos', async () => {
-    const { wrapper, ensurePreview } = mountViewer([photo({ id: 3, isVideo: true, mediaType: 'video' })])
+    const { wrapper, ensurePreview } = mountViewer([
+      photo({ id: 3, isVideo: true, mediaType: 'video' })
+    ])
     await flush()
 
     expect(ensurePreview).not.toHaveBeenCalled()
@@ -99,9 +105,10 @@ describe('ViewerOverlay', () => {
   it('does not paint a stale preview when the user moves on before it resolves', async () => {
     const resolvers: Record<number, (url: string) => void> = {}
     const ensurePreview = vi.fn(
-      (p: { id: number }) => new Promise<string>((resolve) => {
-        resolvers[p.id] = resolve
-      })
+      (p: { id: number }) =>
+        new Promise<string>((resolve) => {
+          resolvers[p.id] = resolve
+        })
     )
     const { wrapper } = mountViewer([photo({ id: 1 }), photo({ id: 2 })], 0, { ensurePreview })
     await flush()

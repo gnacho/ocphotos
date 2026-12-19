@@ -15,9 +15,19 @@ vi.mock('vue3-gettext', () => ({
 const load = async () => {
   const app = (await import('./index')).default as unknown as {
     setup: () => {
-      appInfo: { id: string, name: string, icon: string, extensions: Array<{ mimeType: string, routeName: string }> }
-      routes: Array<{ path: string, name?: string, redirect?: string, meta?: Record<string, unknown> }>
-      navItems: Array<{ name: string, route: { path: string }, priority: number }>
+      appInfo: {
+        id: string
+        name: string
+        icon: string
+        extensions: Array<{ mimeType: string; routeName: string }>
+      }
+      routes: Array<{
+        path: string
+        name?: string
+        redirect?: string
+        meta?: Record<string, unknown>
+      }>
+      navItems: Array<{ name: string; route: { path: string }; priority: number }>
       translations: Record<string, unknown>
       extensions: { value: Array<Record<string, unknown>> }
     }
@@ -50,7 +60,9 @@ describe('extension registration', () => {
   it('redirects the app root to the timeline', async () => {
     const { routes } = await load()
 
-    expect(routes[0]).toEqual(expect.objectContaining({ path: '/', redirect: '/ocphotos/timeline' }))
+    expect(routes[0]).toEqual(
+      expect.objectContaining({ path: '/', redirect: '/ocphotos/timeline' })
+    )
   })
 
   it('keeps the open-with route as the catch-all', async () => {

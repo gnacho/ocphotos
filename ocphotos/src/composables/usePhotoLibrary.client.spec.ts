@@ -8,7 +8,12 @@ vi.mock('@opencloud-eu/web-pkg', () => ({
 // sus eventos, no el transporte (useLiveUpdates.spec.ts cubre el transporte).
 const live = vi.hoisted(() => {
   const state = {
-    started: [] as { path: string; getToken: () => string; onChange: (e: unknown) => void; onReconnect?: () => void }[],
+    started: [] as {
+      path: string
+      getToken: () => string
+      onChange: (e: unknown) => void
+      onReconnect?: () => void
+    }[],
     stopped: 0
   }
   return {
@@ -32,7 +37,11 @@ const response = (body: unknown, ok = true, status = 200) =>
   ({ ok, status, json: () => Promise.resolve(body) }) as unknown as Response
 
 const blobResponse = (size: number) =>
-  ({ ok: true, status: 200, blob: () => Promise.resolve({ size, type: 'image/jpeg' }) }) as unknown as Response
+  ({
+    ok: true,
+    status: 200,
+    blob: () => Promise.resolve({ size, type: 'image/jpeg' })
+  }) as unknown as Response
 
 // Lo que devuelve un host sin la ruta publicada: el index.html del SPA con un 200.
 const htmlResponse = () =>
@@ -141,7 +150,9 @@ describe('usePhotoLibrary API client', () => {
     fetchMock.mockResolvedValueOnce(htmlResponse())
     const lib = await load()
 
-    await expect(lib.fetchTags()).rejects.toThrow('photos backend is not reachable at /ocphotos-api')
+    await expect(lib.fetchTags()).rejects.toThrow(
+      'photos backend is not reachable at /ocphotos-api'
+    )
   })
 
   it('flips the favorite flag locally and persists the new value', async () => {
@@ -359,7 +370,13 @@ describe('usePhotoLibrary API client', () => {
   })
 
   it('lists a folder, encoding its path', async () => {
-    fetchMock.mockResolvedValueOnce(response({ path: 'Fotos/2024', folders: [{ name: 'a', path: 'a', count: 1 }], assets: [asset()] }))
+    fetchMock.mockResolvedValueOnce(
+      response({
+        path: 'Fotos/2024',
+        folders: [{ name: 'a', path: 'a', count: 1 }],
+        assets: [asset()]
+      })
+    )
     fetchMock.mockResolvedValueOnce(response({}))
     const lib = await load()
 
@@ -374,7 +391,9 @@ describe('usePhotoLibrary API client', () => {
   })
 
   it('lists places and narrows the assets of one place by rounded coordinates', async () => {
-    fetchMock.mockResolvedValueOnce(response({ places: [{ lat: 43.3, lon: -8.1, count: 1, coverId: 1 }] }))
+    fetchMock.mockResolvedValueOnce(
+      response({ places: [{ lat: 43.3, lon: -8.1, count: 1, coverId: 1 }] })
+    )
     fetchMock.mockResolvedValueOnce(
       response({
         assets: [
@@ -429,7 +448,9 @@ describe('usePhotoLibrary API client', () => {
     fetchMock.mockResolvedValue(response({}, false, 500))
     const lib = await load()
 
-    await expect(lib.ensureOriginal(photo({ id: 3 }))).rejects.toThrow('/api/assets/3/original -> 500')
+    await expect(lib.ensureOriginal(photo({ id: 3 }))).rejects.toThrow(
+      '/api/assets/3/original -> 500'
+    )
   })
 
   it('caches originals per photo', async () => {

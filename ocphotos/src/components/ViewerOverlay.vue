@@ -15,34 +15,75 @@
         >
           <oc-icon :name="current.favorite ? 'heart' : 'heart-3'" color="#fff" size="medium" />
         </button>
-        <button v-if="current" class="viewer-btn" :aria-label="$gettext('Add to album')" @click="pickerOpen = true">
+        <button
+          v-if="current"
+          class="viewer-btn"
+          :aria-label="$gettext('Add to album')"
+          @click="pickerOpen = true"
+        >
           <oc-icon name="album" color="#fff" size="medium" />
         </button>
-        <button v-if="current" class="viewer-btn" :class="{ 'is-fav': tagsOpen }" :aria-label="$gettext('Add tag')" @click="toggleTags">
+        <button
+          v-if="current"
+          class="viewer-btn"
+          :class="{ 'is-fav': tagsOpen }"
+          :aria-label="$gettext('Add tag')"
+          @click="toggleTags"
+        >
           <oc-icon name="price-tag-3" color="#fff" size="medium" />
         </button>
-        <button v-if="current" class="viewer-btn" :class="{ 'is-on': detailsOpen }" :aria-label="$gettext('Details')" @click="detailsOpen = !detailsOpen">
+        <button
+          v-if="current"
+          class="viewer-btn"
+          :class="{ 'is-on': detailsOpen }"
+          :aria-label="$gettext('Details')"
+          @click="detailsOpen = !detailsOpen"
+        >
           <oc-icon name="information" color="#fff" size="medium" />
         </button>
-        <button v-if="current" class="viewer-btn" :aria-label="$gettext('Archive')" @click="archive">
+        <button
+          v-if="current"
+          class="viewer-btn"
+          :aria-label="$gettext('Archive')"
+          @click="archive"
+        >
           <oc-icon name="archive-2" color="#fff" size="medium" />
         </button>
         <button class="viewer-btn" :aria-label="$gettext('Download')" @click="download">
           <oc-icon name="file-download" color="#fff" size="medium" />
         </button>
-        <button class="viewer-btn viewer-close" :aria-label="$gettext('Close')" @click="$emit('close')">
+        <button
+          class="viewer-btn viewer-close"
+          :aria-label="$gettext('Close')"
+          @click="$emit('close')"
+        >
           <oc-icon name="close" color="#fff" size="medium" />
         </button>
       </div>
     </div>
 
-    <button v-if="index > 0" class="viewer-arrow left" @click="$emit('navigate', index - 1)">‹</button>
+    <button v-if="index > 0" class="viewer-arrow left" @click="$emit('navigate', index - 1)">
+      ‹
+    </button>
     <div class="viewer-stage" @click.self="$emit('close')">
-      <video v-if="current?.isVideo" ref="videoEl" controls autoplay playsinline class="viewer-media" />
+      <video
+        v-if="current?.isVideo"
+        ref="videoEl"
+        controls
+        autoplay
+        playsinline
+        class="viewer-media"
+      />
       <img v-else-if="current && src" :src="src" :alt="current.name" class="viewer-media" />
       <span v-else-if="current" class="viewer-loading" v-text="$gettext('Loading…')" />
     </div>
-    <button v-if="index < photos.length - 1" class="viewer-arrow right" @click="$emit('navigate', index + 1)">›</button>
+    <button
+      v-if="index < photos.length - 1"
+      class="viewer-arrow right"
+      @click="$emit('navigate', index + 1)"
+    >
+      ›
+    </button>
 
     <div v-if="tagsOpen && current" class="viewer-tags">
       <span v-for="t in tags" :key="t" class="viewer-tag">
@@ -58,17 +99,32 @@
          si hubieran funcionado: ahora el fallo se dice (issue #178). -->
     <div v-if="notice" class="viewer-notice" role="alert">
       <span class="viewer-notice-text" v-text="notice" />
-      <button class="viewer-notice-x" :aria-label="$gettext('Dismiss')" @click="notice = null">×</button>
+      <button class="viewer-notice-x" :aria-label="$gettext('Dismiss')" @click="notice = null">
+        ×
+      </button>
     </div>
 
     <album-picker v-if="pickerOpen && current" :asset-id="current.id" @close="pickerOpen = false" />
 
-    <photo-details-panel v-if="detailsOpen && current" :photo="current" @close="detailsOpen = false" />
+    <photo-details-panel
+      v-if="detailsOpen && current"
+      :photo="current"
+      @close="detailsOpen = false"
+    />
   </div>
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, nextTick, onMounted, onUnmounted, PropType, ref, watch } from 'vue'
+import {
+  computed,
+  defineComponent,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  PropType,
+  ref,
+  watch
+} from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { usePhotoLibrary, errorMessage, Photo } from '../composables/usePhotoLibrary'
 import AlbumPicker from './AlbumPicker.vue'
@@ -92,7 +148,8 @@ export default defineComponent({
   emits: ['close', 'navigate'],
   setup(props, { emit }) {
     const { $gettext } = useGettext()
-    const { toggleFavorite, assetTags, addTag, removeTag, setArchived, videoUrl } = usePhotoLibrary()
+    const { toggleFavorite, assetTags, addTag, removeTag, setArchived, videoUrl } =
+      usePhotoLibrary()
     const root = ref<HTMLElement | null>(null)
     const src = ref('')
     const videoEl = ref<HTMLVideoElement | null>(null)
@@ -151,7 +208,9 @@ export default defineComponent({
       const p = current.value
       if (!p) return ''
       const date = new Intl.DateTimeFormat(navigator.language || 'en', {
-        day: 'numeric', month: 'long', year: 'numeric'
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
       }).format(new Date(p.takenAt * 1000))
       return [date, p.camera].filter(Boolean).join(' · ')
     })
@@ -245,12 +304,31 @@ export default defineComponent({
         return
       }
       if (keysTaken(e)) return
-      if (e.key === 'ArrowRight' && props.index < props.photos.length - 1) emit('navigate', props.index + 1)
+      if (e.key === 'ArrowRight' && props.index < props.photos.length - 1)
+        emit('navigate', props.index + 1)
       if (e.key === 'ArrowLeft' && props.index > 0) emit('navigate', props.index - 1)
     }
     onMounted(() => window.addEventListener('keydown', onKey))
     onUnmounted(() => window.removeEventListener('keydown', onKey))
-    return { root, current, src, videoEl, caption, download, onFavorite, archive, pickerOpen, tagsOpen, detailsOpen, tags, newTag, notice, toggleTags, submitTag, dropTag }
+    return {
+      root,
+      current,
+      src,
+      videoEl,
+      caption,
+      download,
+      onFavorite,
+      archive,
+      pickerOpen,
+      tagsOpen,
+      detailsOpen,
+      tags,
+      newTag,
+      notice,
+      toggleTags,
+      submitTag,
+      dropTag
+    }
   }
 })
 </script>
@@ -258,54 +336,162 @@ export default defineComponent({
 <style scoped>
 .viewer {
   /* por encima de los panes de Leaflet (400-1000) y de los modales */
-  position: fixed; inset: 0; z-index: var(--z-index-modal, 9999); display: flex; flex-direction: column;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-modal, 9999);
+  display: flex;
+  flex-direction: column;
   background: #000;
 }
 .viewer-top {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
   padding: 10px 16px;
 }
-.viewer-meta { display: flex; flex-direction: column; min-width: 0; }
-.viewer-name { color: #eee; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.viewer-caption { color: #9aa0a6; font-size: 0.78rem; }
-.viewer-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
-.viewer-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer;
-  background: rgba(255, 255, 255, 0.14); color: #fff;
+.viewer-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
-.viewer-btn:hover { background: rgba(255, 255, 255, 0.26); }
-.viewer-btn.is-fav { background: rgba(224, 49, 49, 0.75); }
-.viewer-btn.is-on { background: rgba(255, 255, 255, 0.34); }
-.viewer-close { background: rgba(255, 255, 255, 0.2); }
-.viewer-close:hover { background: rgba(255, 255, 255, 0.34); }
+.viewer-name {
+  color: #eee;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.viewer-caption {
+  color: #9aa0a6;
+  font-size: 0.78rem;
+}
+.viewer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+.viewer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.viewer-btn:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+.viewer-btn.is-fav {
+  background: rgba(224, 49, 49, 0.75);
+}
+.viewer-btn.is-on {
+  background: rgba(255, 255, 255, 0.34);
+}
+.viewer-close {
+  background: rgba(255, 255, 255, 0.2);
+}
+.viewer-close:hover {
+  background: rgba(255, 255, 255, 0.34);
+}
 .viewer-tags {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
   background: rgba(255, 255, 255, 0.06);
 }
 .viewer-tag {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 0.82rem;
 }
-.viewer-tag-x { border: 0; background: none; color: #fff; cursor: pointer; font-size: 1rem; line-height: 1; }
+.viewer-tag-x {
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
 .viewer-tag-input {
-  padding: 5px 10px; border-radius: 8px; font-size: 0.85rem; min-width: 160px;
-  border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(0, 0, 0, 0.4); color: #fff;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  min-width: 160px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
 }
 .viewer-notice {
-  display: flex; align-items: center; gap: 12px; padding: 10px 16px;
-  background: rgba(186, 26, 26, 0.9); color: #fff; font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: rgba(186, 26, 26, 0.9);
+  color: #fff;
+  font-size: 0.85rem;
 }
-.viewer-notice-text { flex: 1; }
-.viewer-notice-x { border: 0; background: none; color: #fff; cursor: pointer; font-size: 1.1rem; line-height: 1; }
-.viewer-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 8px 8px; }
-.viewer-media { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
-.viewer-loading { color: #aaa; font-size: 0.85rem; }
+.viewer-notice-text {
+  flex: 1;
+}
+.viewer-notice-x {
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.viewer-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px 8px;
+}
+.viewer-media {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+.viewer-loading {
+  color: #aaa;
+  font-size: 0.85rem;
+}
 .viewer-arrow {
-  position: absolute; top: 50%; transform: translateY(-50%); z-index: 101;
-  font-size: 2.5rem; color: #fff; background: rgba(0, 0, 0, 0.45); border: 0;
-  border-radius: 50%; width: 56px; height: 56px; cursor: pointer; line-height: 1;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 101;
+  font-size: 2.5rem;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  border: 0;
+  border-radius: 50%;
+  width: 56px;
+  height: 56px;
+  cursor: pointer;
+  line-height: 1;
 }
-.viewer-arrow.left { left: 12px; }
-.viewer-arrow.right { right: 12px; }
+.viewer-arrow.left {
+  left: 12px;
+}
+.viewer-arrow.right {
+  right: 12px;
+}
 </style>

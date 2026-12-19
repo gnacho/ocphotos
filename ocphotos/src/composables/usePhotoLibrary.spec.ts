@@ -25,7 +25,8 @@ const asset = (over: Record<string, unknown> = {}) => ({
 const page = (count: number, base: Record<string, unknown> = {}) =>
   Array.from({ length: count }, (_, i) => asset({ id: i + 1, takenAt: 1700000000 + i, ...base }))
 
-const tsOf = (y: number, m: number, d: number, h = 12) => Math.floor(new Date(y, m - 1, d, h).getTime() / 1000)
+const tsOf = (y: number, m: number, d: number, h = 12) =>
+  Math.floor(new Date(y, m - 1, d, h).getTime() / 1000)
 
 describe('usePhotoLibrary', () => {
   let fetchMock: ReturnType<typeof vi.fn>
@@ -46,7 +47,9 @@ describe('usePhotoLibrary', () => {
   }
 
   it('maps API assets to photos and flags videos', async () => {
-    fetchMock.mockResolvedValue(response({ assets: [asset({ mediaType: 'video', archived: true })] }))
+    fetchMock.mockResolvedValue(
+      response({ assets: [asset({ mediaType: 'video', archived: true })] })
+    )
     const lib = await load()
 
     await lib.init()
@@ -142,7 +145,10 @@ describe('usePhotoLibrary', () => {
   it('groups days by month with a year label', async () => {
     fetchMock.mockResolvedValue(
       response({
-        assets: [asset({ id: 1, takenAt: tsOf(2024, 5, 10) }), asset({ id: 2, takenAt: tsOf(2024, 6, 1) })]
+        assets: [
+          asset({ id: 1, takenAt: tsOf(2024, 5, 10) }),
+          asset({ id: 2, takenAt: tsOf(2024, 6, 1) })
+        ]
       })
     )
     const lib = await load()
@@ -188,7 +194,11 @@ describe('usePhotoLibrary', () => {
 
     await lib.init()
 
-    expect(lib.photos.value[0]).toMatchObject({ spaceId: 'k1', spaceName: 'Familia', spaceType: 'project' })
+    expect(lib.photos.value[0]).toMatchObject({
+      spaceId: 'k1',
+      spaceName: 'Familia',
+      spaceType: 'project'
+    })
   })
 
   it('sends the selected space as a filter and reloads the timeline', async () => {

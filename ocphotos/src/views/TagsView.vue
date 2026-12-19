@@ -17,9 +17,18 @@
 
     <div v-else-if="selected" class="tags-scroll">
       <!-- Una etiqueta sin resultados dejaba la pantalla muda (issue #183). -->
-      <p v-if="selectedAssets.length === 0" class="tags-note" v-text="$gettext('No photos with this tag')" />
+      <p
+        v-if="selectedAssets.length === 0"
+        class="tags-note"
+        v-text="$gettext('No photos with this tag')"
+      />
       <div v-else class="tags-grid">
-        <button v-for="p in selectedAssets" :key="p.id" class="tags-photo" @click="openPhoto(selectedAssets, p)">
+        <button
+          v-for="p in selectedAssets"
+          :key="p.id"
+          class="tags-photo"
+          @click="openPhoto(selectedAssets, p)"
+        >
           <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
         </button>
       </div>
@@ -50,7 +59,13 @@
 <script lang="ts">
 import { computed, defineComponent, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { usePhotoLibrary, errorMessage, Tag, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
+import {
+  usePhotoLibrary,
+  errorMessage,
+  Tag,
+  Photo,
+  ThumbTarget
+} from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
 import PhotoThumb from '../components/PhotoThumb.vue'
 
@@ -69,8 +84,13 @@ export default defineComponent({
     const viewerList = ref<Photo[] | null>(null)
     const viewerIndex = ref(0)
 
-    const tagsLabel = computed(() => `${tags.value.length} ${$gettext(tags.value.length === 1 ? 'tag' : 'tags')}`)
-    const itemsLabel = computed(() => `${selectedAssets.value.length} ${$gettext(selectedAssets.value.length === 1 ? 'item' : 'items')}`)
+    const tagsLabel = computed(
+      () => `${tags.value.length} ${$gettext(tags.value.length === 1 ? 'tag' : 'tags')}`
+    )
+    const itemsLabel = computed(
+      () =>
+        `${selectedAssets.value.length} ${$gettext(selectedAssets.value.length === 1 ? 'item' : 'items')}`
+    )
     const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`] ?? ''
 
     const load = async () => {
@@ -118,38 +138,114 @@ export default defineComponent({
     onMounted(load)
 
     return {
-      tags, tagsLabel, itemsLabel, loading, error, selected, selectedAssets, viewerList, viewerIndex,
-      thumbSrc, openTag, close, openPhoto, loadThumb, ensurePreview, ensureOriginal
+      tags,
+      tagsLabel,
+      itemsLabel,
+      loading,
+      error,
+      selected,
+      selectedAssets,
+      viewerList,
+      viewerIndex,
+      thumbSrc,
+      openTag,
+      close,
+      openPhoto,
+      loadThumb,
+      ensurePreview,
+      ensureOriginal
     }
   }
 })
 </script>
 
 <style scoped>
-.tags-view { display: flex; flex-direction: column; height: 100%; }
+.tags-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
 .tags-toolbar {
-  display: flex; align-items: center; gap: 12px;
-  padding: 8px 16px; border-bottom: 1px solid var(--oc-role-outline-variant, #bfc8cc);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--oc-role-outline-variant, #bfc8cc);
 }
-.tags-toolbar h1 { font-size: 1.1rem; font-weight: 600; margin: 0; }
-.tags-count { font-size: 0.8rem; color: var(--oc-role-on-surface-variant, #40484c); }
-.tags-icon-btn { border: 0; background: none; cursor: pointer; font-size: 1.4rem; line-height: 1; color: var(--oc-role-on-surface, #191c1d); }
-.tags-note { padding: 32px; text-align: center; color: var(--oc-role-on-surface-variant, #40484c); }
-.tags-error { color: var(--oc-role-error, #ba1a1a); }
-.tags-scroll { flex: 1; overflow-y: auto; padding: 16px; }
-.tags-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.tags-toolbar h1 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0;
+}
+.tags-count {
+  font-size: 0.8rem;
+  color: var(--oc-role-on-surface-variant, #40484c);
+}
+.tags-icon-btn {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--oc-role-on-surface, #191c1d);
+}
+.tags-note {
+  padding: 32px;
+  text-align: center;
+  color: var(--oc-role-on-surface-variant, #40484c);
+}
+.tags-error {
+  color: var(--oc-role-error, #ba1a1a);
+}
+.tags-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+.tags-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .tags-chip {
-  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer;
-  border-radius: 999px; font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  border-radius: 999px;
+  font-size: 0.9rem;
   border: 1px solid var(--oc-role-outline-variant, #bfc8cc);
-  background: var(--oc-role-surface, #fff); color: var(--oc-role-on-surface, #191c1d);
+  background: var(--oc-role-surface, #fff);
+  color: var(--oc-role-on-surface, #191c1d);
 }
-.tags-chip:hover { background: var(--oc-role-surface-container, #f6f8fa); }
+.tags-chip:hover {
+  background: var(--oc-role-surface-container, #f6f8fa);
+}
 .tags-chip-count {
-  background: var(--oc-role-primary, #00677f); color: #fff; border-radius: 999px;
-  padding: 0 8px; font-size: 0.75rem;
+  background: var(--oc-role-primary, #00677f);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 0.75rem;
 }
-.tags-grid { display: grid; gap: 3px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
-.tags-photo { aspect-ratio: 1; padding: 0; border: 0; cursor: pointer; overflow: hidden; background: var(--oc-role-surface-container, #f6f8fa); }
-.tags-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tags-grid {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+.tags-photo {
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  overflow: hidden;
+  background: var(--oc-role-surface-container, #f6f8fa);
+}
+.tags-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 </style>

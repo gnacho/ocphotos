@@ -8,7 +8,8 @@ const streamOf = (chunks: string[]) => {
   return {
     getReader: () => ({
       read: () => {
-        if (i < chunks.length) return Promise.resolve({ value: encoder.encode(chunks[i++]), done: false })
+        if (i < chunks.length)
+          return Promise.resolve({ value: encoder.encode(chunks[i++]), done: false })
         return Promise.resolve({ value: undefined, done: true })
       },
       releaseLock: () => {}
@@ -54,12 +55,16 @@ describe('readStream', () => {
   })
 
   it('handles CRLF frames and several events in one chunk', async () => {
-    const events = await collect(['data: {"topic":"photos"}\r\n\r\ndata: {"topic":"albums"}\r\n\r\n'])
+    const events = await collect([
+      'data: {"topic":"photos"}\r\n\r\ndata: {"topic":"albums"}\r\n\r\n'
+    ])
     expect(events.map((e) => e.topic)).toEqual(['photos', 'albums'])
   })
 
   it('ignores frames without data and unparseable ones', async () => {
-    expect(await collect([': solo comentario\n\n', 'data: {no es json}\n\n', 'data: {"nada":1}\n\n'])).toEqual([])
+    expect(
+      await collect([': solo comentario\n\n', 'data: {no es json}\n\n', 'data: {"nada":1}\n\n'])
+    ).toEqual([])
   })
 
   it('joins multi-line data and exposes it to the callback', async () => {
@@ -126,9 +131,9 @@ describe('startLiveUpdates', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(onReconnect).toHaveBeenCalledTimes(1)
     expect(events.map((e) => e.client)).toEqual(['c1', 'c2'])
-    expect(((fetchMock.mock.calls[1][1] as RequestInit).headers as Record<string, string>).Authorization).toBe(
-      'Bearer tok-2'
-    )
+    expect(
+      ((fetchMock.mock.calls[1][1] as RequestInit).headers as Record<string, string>).Authorization
+    ).toBe('Bearer tok-2')
     stop()
   })
 

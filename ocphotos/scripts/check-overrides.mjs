@@ -26,12 +26,15 @@ const problems = []
 
 for (const [name, expected] of Object.entries(declared)) {
   const actual = pinned[name]
-  if (actual === undefined) problems.push(`${name}: declared in package.json but missing from pnpm-lock.yaml`)
-  else if (actual !== String(expected)) problems.push(`${name}: lock has "${actual}", package.json declares "${expected}"`)
+  if (actual === undefined)
+    problems.push(`${name}: declared in package.json but missing from pnpm-lock.yaml`)
+  else if (actual !== String(expected))
+    problems.push(`${name}: lock has "${actual}", package.json declares "${expected}"`)
 }
 
 for (const name of Object.keys(pinned)) {
-  if (!(name in declared)) problems.push(`${name}: pinned in pnpm-lock.yaml but not declared in package.json`)
+  if (!(name in declared))
+    problems.push(`${name}: pinned in pnpm-lock.yaml but not declared in package.json`)
 }
 
 if (problems.length) {

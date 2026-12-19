@@ -5,9 +5,7 @@ import TimelineView from './TimelineView.vue'
 import type { CalendarYear, Photo } from '../composables/usePhotoLibrary'
 
 const $gettext = (message: string, options?: Record<string, unknown>) =>
-  options
-    ? message.replace(/%\{(\w+)\}/g, (_, key: string) => String(options[key] ?? ''))
-    : message
+  options ? message.replace(/%\{(\w+)\}/g, (_, key: string) => String(options[key] ?? '')) : message
 
 const ctx = vi.hoisted(() => ({ lib: null as unknown as Record<string, unknown> }))
 
@@ -110,7 +108,9 @@ const makeLib = (over: Options = {}) => {
     jumpTo: vi.fn(() => Promise.resolve()),
     setSpace: vi.fn(() => Promise.resolve()),
     fetchSpaces: vi.fn(() =>
-      over.spacesFail ? Promise.reject(new Error('spaces down')) : Promise.resolve(over.spaces ?? [])
+      over.spacesFail
+        ? Promise.reject(new Error('spaces down'))
+        : Promise.resolve(over.spaces ?? [])
     ),
     rescan: vi.fn(() => Promise.resolve()),
     syncNow: vi.fn(() => Promise.resolve()),
@@ -119,7 +119,9 @@ const makeLib = (over: Options = {}) => {
     ensurePreview: vi.fn(() => Promise.resolve()),
     ensureOriginal: vi.fn(() => Promise.resolve()),
     fetchCalendar: vi.fn(() =>
-      over.calendarFails ? Promise.reject(new Error('calendar down')) : Promise.resolve(over.years ?? [])
+      over.calendarFails
+        ? Promise.reject(new Error('calendar down'))
+        : Promise.resolve(over.years ?? [])
     ),
     fetchHighlights: vi.fn(() =>
       over.highlightsFail
@@ -136,7 +138,12 @@ const mountView = (lib: ReturnType<typeof makeLib>) => {
   return mount(TimelineView as unknown as Component, {
     global: {
       mocks: { $gettext },
-      stubs: { 'oc-button': true, 'oc-icon': true, ViewerOverlay: ViewerStub, AlbumPicker: PickerStub }
+      stubs: {
+        'oc-button': true,
+        'oc-icon': true,
+        ViewerOverlay: ViewerStub,
+        AlbumPicker: PickerStub
+      }
     }
   })
 }
@@ -267,7 +274,10 @@ describe('TimelineView', () => {
 
   it('falls back to a sane width when the container reports no width', async () => {
     width = 0
-    const photos = [photo({ id: 1, width: 3000, height: 2000 }), photo({ id: 2, width: 2000, height: 3000 })]
+    const photos = [
+      photo({ id: 1, width: 3000, height: 2000 }),
+      photo({ id: 2, width: 2000, height: 3000 })
+    ]
     const lib = makeLib({
       photos,
       months: [month('2024-05', 'May 2024', new Date(2024, 4, 17), photos)]
@@ -326,7 +336,9 @@ describe('TimelineView', () => {
     expect(months).toHaveLength(1)
 
     await months[0].trigger('click')
-    expect(lib.jumpTo).toHaveBeenCalledWith(Math.floor(new Date(2024, 3, 0, 23, 59, 59).getTime() / 1000))
+    expect(lib.jumpTo).toHaveBeenCalledWith(
+      Math.floor(new Date(2024, 3, 0, 23, 59, 59).getTime() / 1000)
+    )
 
     await yearButton!.trigger('click')
     expect(wrapper.findAll('.rewind-month')).toHaveLength(0)
