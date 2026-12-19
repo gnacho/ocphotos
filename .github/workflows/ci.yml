@@ -32,7 +32,7 @@ jobs:
           fi
           echo "No Go code and no Docker files. The service stays in ocapps."
   extension:
-    name: Extension (overrides, types, lint, tests, coverage, build)
+    name: Extension (overrides, types, lint, format, tests, coverage, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -63,6 +63,9 @@ jobs:
 
       - name: Lint
         run: pnpm lint
+
+      - name: Format check
+        run: pnpm format:check
 
       - name: Unit tests and coverage
         run: pnpm test:coverage

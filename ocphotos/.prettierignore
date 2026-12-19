@@ -1,0 +1,7 @@
+# Build output and generated artefacts
+dist/
+coverage/
+.__mf__temp/
+
+# Lockfile is owned by pnpm
+pnpm-lock.yaml
