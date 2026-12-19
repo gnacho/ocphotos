@@ -49,7 +49,7 @@ describe('route components', () => {
   it('resolves every lazy view to a component', async () => {
     const lazy = routes.filter((route) => route.component)
 
-    expect(lazy).toHaveLength(12)
+    expect(lazy).toHaveLength(13)
 
     for (const route of lazy) {
       const module = await route.component!()

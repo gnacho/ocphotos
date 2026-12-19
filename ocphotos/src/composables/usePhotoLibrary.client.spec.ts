@@ -739,4 +739,76 @@ describe('usePhotoLibrary API client', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  // --- Ajustes del usuario (ocapps#37) ---
+
+  it('reads the settings and fills in what an older backend omits', async () => {
+    // A backend without the fields must not turn into "undefined" on screen:
+    // the gap is closed here, once, instead of in every label.
+    fetchMock.mockResolvedValueOnce(response({ defaultScanRoot: 'Fotos' }))
+    const lib = await load()
+
+    const got = await lib.fetchSettings()
+
+    expect(urls()[0]).toBe('/ocphotos-api/api/settings')
+    expect(got).toEqual({
+      scanRoot: '',
+      defaultScanRoot: 'Fotos',
+      effectiveScanRoot: 'Fotos',
+      lastScanAt: null
+    })
+  })
+
+  it('always sends scanRoot, so clearing it is not read as "leave it alone"', async () => {
+    fetchMock.mockResolvedValueOnce(
+      response({ scanRoot: '', defaultScanRoot: 'Fotos', effectiveScanRoot: 'Fotos' })
+    )
+    const lib = await load()
+
+    await lib.saveScanRoot('')
+
+    expect(initOf(0).method).toBe('PUT')
+    // An absent field means "do not touch it" on the server, so an empty
+    // string has to travel as an empty string and not as an omission.
+    expect(bodyOf(0)).toEqual({ scanRoot: '' })
+  })
+
+  it('propagates the status of a rejected folder, so the view can translate it', async () => {
+    fetchMock.mockResolvedValueOnce(response({}, false, 400))
+    const lib = await load()
+
+    await expect(lib.saveScanRoot('Nope')).rejects.toMatchObject({ status: 400 })
+  })
+})
+
+// The same rules as store.NormaliseScanRoot in the backend. They are checked
+// here too so that a malformed folder is told to the user straight away and in
+// their language, instead of coming back as an English 400.
+describe('invalidScanRootFormat', () => {
+  const valid = [
+    '',
+    '   ',
+    '/',
+    '//',
+    'Fotos',
+    ' Fotos ',
+    '/Fotos/',
+    'gestion/empresas/Fotos',
+    'Album de Ana'
+  ]
+  const invalid = ['..', '.', 'Fotos/../secret', 'Fotos/./here', 'a//b', 'Fotos\\Ana', '/../']
+
+  it('accepts a folder, an unset value and the whole space', async () => {
+    const { invalidScanRootFormat } = await import('../composables/usePhotoLibrary')
+    for (const v of valid) {
+      expect(invalidScanRootFormat(v), `${JSON.stringify(v)} should be accepted`).toBe(false)
+    }
+  })
+
+  it('rejects anything that climbs out or is not a path', async () => {
+    const { invalidScanRootFormat } = await import('../composables/usePhotoLibrary')
+    for (const v of invalid) {
+      expect(invalidScanRootFormat(v), `${JSON.stringify(v)} should be rejected`).toBe(true)
+    }
+  })
 })

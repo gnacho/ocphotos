@@ -23,12 +23,17 @@ El índice y las miniaturas los sirve el módulo `photos` de
   los grupos) agrupados por lugar (`/api/places`), sobre OpenStreetMap. Clic en un
   marcador abre las fotos de ese sitio. Estilo calcado del mapa de Memories.
 - **Favoritos**: marcar/desmarcar desde el visor y listado propio.
+- **Ajustes**: la carpeta que recorre el escaneo se elige por usuario desde la app
+  (`GET`/`PUT /api/settings`, ocapps#37), con la del servidor como valor por defecto,
+  la carpeta efectiva a la vista y la fecha del último escaneo terminado. El nombre se
+  valida en el cliente (nada de `..`) y el servidor responde 400 si esa carpeta no existe
+  en ninguno de tus espacios.
 - **"Un día como hoy"**: tira superior en el Timeline con tarjetas "hace X años"
   (rango ±3 días, como Memories) que saltan a esa fecha, más página propia agrupada
   por año. Si no hay coincidencias del día, cae a **highlights**: mismo mes de años
   anteriores y, si no, las fotos más antiguas (`/api/memories/highlights`).
 - **Navegación nativa**: los apartados van en el **sidebar izquierdo del host**
-  (`navItems`): Photos, On this day, Explore, Map, Favorites. Sin barras propias.
+  (`navItems`): Photos, On this day, Explore, Map, Favorites, Settings. Sin barras propias.
 - **Visor propio** (a pantalla completa, preview de 2048, favorito, añadir a
   álbum, descarga y datos de captura). Se usa para **todos** los formatos: abrir
   la foto en el visor nativo de OpenCloud sacaba al usuario de la app de fotos

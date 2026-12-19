@@ -99,7 +99,8 @@ describe('extension registration', () => {
       '/ocphotos/archive',
       '/ocphotos/folders',
       '/ocphotos/map',
-      '/ocphotos/favorites'
+      '/ocphotos/favorites',
+      '/ocphotos/settings'
     ])
   })
 
