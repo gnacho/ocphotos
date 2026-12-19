@@ -264,6 +264,40 @@ export function releaseBlobCaches(): void {
  * ocapps se actualizan por separado, así que la extensión nueva se puede
  * encontrar un backend que todavía no publica un endpoint.
  */
+/** Ajustes propios del usuario (GET/PUT /api/settings, issue ocapps#37). */
+export interface PhotoSettings {
+  /** Lo que el usuario eligió. Vacío = no ha elegido y hereda el del servidor. */
+  scanRoot: string
+  /** El del despliegue, para poder etiquetar el campo vacío con la verdad. */
+  defaultScanRoot: string
+  /** El que el próximo escaneo recorrerá de verdad. */
+  effectiveScanRoot: string
+  /** Segundos; null mientras no haya terminado ningún escaneo. */
+  lastScanAt: number | null
+}
+
+/**
+ * Formato inválido de carpeta, comprobado AQUÍ y no solo en el servidor.
+ *
+ * Dos razones. La respuesta de error del backend viene en inglés y pintarla tal
+ * cual es el defecto que ya tenemos abierto en otra app; y un fallo de formato
+ * no necesita un viaje al servidor para saberse. El servidor vuelve a
+ * rechazarlo igualmente: esto es comodidad, no la única defensa.
+ *
+ * Las mismas reglas que store.NormaliseScanRoot: nada de "." ni "..", ni
+ * barras invertidas, ni segmentos vacíos. "" y "/" son válidos (sin configurar
+ * y espacio entero).
+ */
+export const invalidScanRootFormat = (root: string): boolean => {
+  const t = root.trim()
+  if (t === '' || t.replace(/\//g, '') === '') return false
+  if (t.includes('\\')) return true
+  return t
+    .replace(/^\/+|\/+$/g, '')
+    .split('/')
+    .some((seg) => seg.trim() === '' || seg.trim() === '.' || seg.trim() === '..')
+}
+
 export class ApiError extends Error {
   readonly status: number
 
@@ -375,6 +409,38 @@ export function usePhotoLibrary() {
     }
     state.exhausted.value = false
     await loadPage(true)
+  }
+
+  // --- Ajustes del usuario (ocapps#37) ---
+  const fetchSettings = async (): Promise<PhotoSettings> => {
+    const res = await api('/api/settings')
+    const json = (await res.json()) as Partial<PhotoSettings>
+    return {
+      scanRoot: json.scanRoot ?? '',
+      defaultScanRoot: json.defaultScanRoot ?? '',
+      effectiveScanRoot: json.effectiveScanRoot ?? json.defaultScanRoot ?? '',
+      lastScanAt: json.lastScanAt ?? null
+    }
+  }
+
+  /**
+   * Guarda la carpeta raíz. Una cadena vacía la borra y devuelve al usuario a
+   * la del servidor, que es una intención distinta de no tocarla: por eso el
+   * campo se envía SIEMPRE, y nunca se omite del cuerpo.
+   */
+  const saveScanRoot = async (root: string): Promise<PhotoSettings> => {
+    const res = await api('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scanRoot: root })
+    })
+    const json = (await res.json()) as Partial<PhotoSettings>
+    return {
+      scanRoot: json.scanRoot ?? '',
+      defaultScanRoot: json.defaultScanRoot ?? '',
+      effectiveScanRoot: json.effectiveScanRoot ?? json.defaultScanRoot ?? '',
+      lastScanAt: json.lastScanAt ?? null
+    }
   }
 
   /** Rewind: salta a una fecha (segundos) y recarga el timeline desde ahí. */
@@ -906,6 +972,8 @@ export function usePhotoLibrary() {
     addTag,
     removeTag,
     fetchFolder,
+    fetchSettings,
+    saveScanRoot,
     setArchived,
     fetchArchived,
     fetchDuplicates,

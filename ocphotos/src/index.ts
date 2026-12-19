@@ -141,6 +141,15 @@ export default defineWebApplication({
         }
       },
       {
+        path: '/settings',
+        name: 'photos-settings',
+        component: () => import('./views/SettingsView.vue'),
+        meta: {
+          authContext: 'user',
+          title: $gettext('Settings')
+        }
+      },
+      {
         // destino de "Abrir con" (Files): recibe el fichero por ruta y fileId
         path: '/:driveAliasAndItem(.*)?',
         name: 'photos-viewer',
@@ -219,6 +228,12 @@ export default defineWebApplication({
         icon: 'heart',
         route: { path: `/${appInfo.id}/favorites` },
         priority: 50
+      },
+      {
+        name: $gettext('Settings'),
+        icon: 'settings-3',
+        route: { path: `/${appInfo.id}/settings` },
+        priority: 90
       }
     ]
 
