@@ -99,6 +99,23 @@ describe('MemoriesView', () => {
     )
   })
 
+  // El año con el que se agrupa es el que vio la cámara, no el de quien mira.
+  // Solo se nota en el cruce de año, y entonces se equivoca de año entero.
+  it('groups a photo taken across new year by the year the camera saw', async () => {
+    // 2021-12-31 16:00 UTC = 2022-01-01 01:00 en Tokio.
+    const acrossNewYear = Date.UTC(2021, 11, 31, 16, 0, 0) / 1000
+    state.fetchOnThisDay.mockResolvedValue([
+      { ...photo(9, 1), takenAt: acrossNewYear, takenOffset: 9 * 3600 }
+    ])
+
+    const wrapper = mountView()
+    await flush()
+
+    const alt = wrapper.find('.memories-hero img').attributes('alt')
+    expect(alt).toContain('(2022)')
+    expect(alt).not.toContain('(2021)')
+  })
+
   it('labels each year with how long ago it was and how many photos it has', async () => {
     const wrapper = mountView()
     await flush()

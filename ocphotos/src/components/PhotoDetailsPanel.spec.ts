@@ -81,6 +81,16 @@ describe('PhotoDetailsPanel', () => {
     expect(text).toContain('2024')
   })
 
+  it('shows the date on the day the camera recorded when it carries an offset', async () => {
+    // 2021-12-19 15:30 UTC = 2021-12-20 00:30 en Tokio (UTC+9); en Madrid sería el 19.
+    const wrapper = mountPanel(
+      photo({ takenAt: Date.UTC(2021, 11, 19, 15, 30, 0) / 1000, takenOffset: 9 * 3600 })
+    )
+    await flush()
+    expect(wrapper.text()).toContain('December 20, 2021')
+    expect(wrapper.text()).not.toContain('December 19, 2021')
+  })
+
   it('labels videos as such', async () => {
     const wrapper = mountPanel(photo({ isVideo: true, mediaType: 'video' }))
     await flush()

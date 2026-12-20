@@ -127,6 +127,7 @@ import {
 } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { usePhotoLibrary, errorMessage, Photo } from '../composables/usePhotoLibrary'
+import { photoLocalDate } from '../lib/photoTime'
 import AlbumPicker from './AlbumPicker.vue'
 import PhotoDetailsPanel from './PhotoDetailsPanel.vue'
 
@@ -210,8 +211,9 @@ export default defineComponent({
       const date = new Intl.DateTimeFormat(navigator.language || 'en', {
         day: 'numeric',
         month: 'long',
-        year: 'numeric'
-      }).format(new Date(p.takenAt * 1000))
+        year: 'numeric',
+        timeZone: 'UTC'
+      }).format(photoLocalDate(p))
       return [date, p.camera].filter(Boolean).join(' · ')
     })
 

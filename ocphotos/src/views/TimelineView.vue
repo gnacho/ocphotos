@@ -161,6 +161,7 @@ import {
 import ViewerOverlay from '../components/ViewerOverlay.vue'
 import AlbumPicker from '../components/AlbumPicker.vue'
 import PhotoThumb from '../components/PhotoThumb.vue'
+import { photoLocalDate } from '../lib/photoTime'
 
 const TARGET_H = 200
 const GAP = 3
@@ -225,9 +226,9 @@ export default defineComponent({
       if (years.value.length) return years.value
       const byYear = new Map<number, Map<number, number>>()
       for (const p of photos.value) {
-        const d = new Date(p.takenAt * 1000)
-        const y = d.getFullYear()
-        const m = d.getMonth() + 1
+        const d = photoLocalDate(p)
+        const y = d.getUTCFullYear()
+        const m = d.getUTCMonth() + 1
         if (!byYear.has(y)) byYear.set(y, new Map())
         const months = byYear.get(y)!
         months.set(m, (months.get(m) ?? 0) + 1)
@@ -249,7 +250,7 @@ export default defineComponent({
     const onThisDay = computed(() => {
       const byYear = new Map<number, Photo>()
       for (const p of otdPhotos.value) {
-        const y = new Date(p.takenAt * 1000).getFullYear()
+        const y = photoLocalDate(p).getUTCFullYear()
         if (!byYear.has(y)) byYear.set(y, p)
       }
       return [...byYear.entries()]
@@ -269,7 +270,7 @@ export default defineComponent({
       () => `${photos.value.length} ${$gettext(photos.value.length === 1 ? 'item' : 'items')}`
     )
     const topYear = computed(() =>
-      photos.value[0] ? new Date(photos.value[0].takenAt * 1000).getFullYear() : null
+      photos.value[0] ? photoLocalDate(photos.value[0]).getUTCFullYear() : null
     )
 
     // layout justificado: filas de alto fijo, ancho proporcional al aspect ratio
@@ -324,13 +325,15 @@ export default defineComponent({
         weekday: 'long',
         day: 'numeric',
         month: 'long',
-        year: 'numeric'
+        year: 'numeric',
+        timeZone: 'UTC'
       }).format(d)
 
     const monthName = (m: number) =>
-      new Intl.DateTimeFormat(navigator.language || 'en', { month: 'short' }).format(
-        new Date(2000, m - 1, 1)
-      )
+      new Intl.DateTimeFormat(navigator.language || 'en', {
+        month: 'short',
+        timeZone: 'UTC'
+      }).format(new Date(Date.UTC(2000, m - 1, 1)))
 
     const toggleYear = (year: number) => {
       openYear.value = openYear.value === year ? null : year
