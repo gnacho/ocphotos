@@ -112,6 +112,7 @@
 <script lang="ts">
 import { computed, defineComponent, onBeforeUnmount, PropType, ref, watch } from 'vue'
 import { usePhotoLibrary, Photo, Album } from '../composables/usePhotoLibrary'
+import { photoLocalDate } from '../lib/photoTime'
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -178,8 +179,9 @@ export default defineComponent({
         month: 'long',
         year: 'numeric',
         hour: '2-digit',
-        minute: '2-digit'
-      }).format(new Date(props.photo.takenAt * 1000))
+        minute: '2-digit',
+        timeZone: 'UTC'
+      }).format(photoLocalDate(props.photo))
     })
 
     const dimensions = computed(() =>

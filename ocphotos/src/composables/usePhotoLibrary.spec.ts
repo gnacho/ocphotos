@@ -142,6 +142,25 @@ describe('usePhotoLibrary', () => {
     expect(lib.days.value[0].date).toBeInstanceOf(Date)
   })
 
+  it('groups a photo with a camera offset on the day the photographer saw', async () => {
+    // 2021-12-19 15:30 UTC = 2021-12-20 00:30 en Tokio (UTC+9); en Madrid sería el 19.
+    const tokyoMidnight = Date.UTC(2021, 11, 19, 15, 30, 0) / 1000
+    fetchMock.mockResolvedValue(
+      response({ assets: [asset({ id: 1, takenAt: tokyoMidnight, takenOffset: 9 * 3600 })] })
+    )
+    const lib = await load()
+
+    await lib.init()
+
+    expect(lib.photos.value[0].takenOffset).toBe(9 * 3600)
+    expect(lib.days.value.map((d) => d.key)).toEqual(['2021-12-20'])
+    // El Date del bucket (lo que pinta la cabecera del día) es el reloj del fotógrafo.
+    const d = lib.days.value[0].date
+    expect(d.getUTCFullYear()).toBe(2021)
+    expect(d.getUTCMonth()).toBe(11)
+    expect(d.getUTCDate()).toBe(20)
+  })
+
   it('groups days by month with a year label', async () => {
     fetchMock.mockResolvedValue(
       response({

@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { useAuthStore } from '@opencloud-eu/web-pkg'
 import { CLIENT_HEADER, CLIENT_ID, startLiveUpdates } from './useLiveUpdates'
+import { photoDayKey, photoLocalDate } from '../lib/photoTime'
 
 // backend del servicio de fotos (mismo origen). Mantiene el índice (EXIF, geo,
 // favoritos) y sirve miniaturas (incluido HEIC) y originales.
@@ -18,6 +19,7 @@ export interface Photo {
   mediaType: string
   isVideo: boolean
   takenAt: number // segundos
+  takenOffset?: number // offset UTC de la cámara en segundos (Tokio = 32400); ausente sin EXIF
   spaceId?: string
   spaceName?: string
   spaceType?: string
@@ -107,6 +109,7 @@ interface ApiAsset {
   filename: string
   mediaType: string
   takenAt: number
+  takenOffset?: number
   spaceId?: string
   spaceName?: string
   spaceType?: string
@@ -132,6 +135,7 @@ const toPhoto = (a: ApiAsset): Photo => ({
   mediaType: a.mediaType,
   isVideo: a.mediaType === 'video',
   takenAt: a.takenAt,
+  takenOffset: a.takenOffset,
   spaceId: a.spaceId,
   spaceName: a.spaceName,
   spaceType: a.spaceType,
@@ -569,14 +573,13 @@ export function usePhotoLibrary() {
   const days = computed<DayBucket[]>(() => {
     const map = new Map<string, Photo[]>()
     for (const p of state.photos.value) {
-      const d = new Date(p.takenAt * 1000)
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const key = photoDayKey(p)
       if (!map.has(key)) map.set(key, [])
       map.get(key)!.push(p)
     }
     return Array.from(map.entries())
       .sort(([a], [b]) => (a < b ? 1 : -1))
-      .map(([key, photos]) => ({ key, date: new Date(photos[0].takenAt * 1000), photos }))
+      .map(([key, photos]) => ({ key, date: photoLocalDate(photos[0]), photos }))
   })
 
   /** Timeline agrupado por mes (para las cabeceras mes/año de Memories). */
@@ -593,7 +596,8 @@ export function usePhotoLibrary() {
         key,
         label: new Intl.DateTimeFormat(navigator.language || 'en', {
           month: 'long',
-          year: 'numeric'
+          year: 'numeric',
+          timeZone: 'UTC'
         }).format(list[0].date),
         days: list
       }))

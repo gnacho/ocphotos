@@ -56,6 +56,7 @@ import { useGettext } from 'vue3-gettext'
 import { usePhotoLibrary, errorMessage, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
 import PhotoThumb from '../components/PhotoThumb.vue'
+import { photoLocalDate } from '../lib/photoTime'
 
 export default defineComponent({
   name: 'MemoriesView',
@@ -76,7 +77,7 @@ export default defineComponent({
     const years = computed(() => {
       const map = new Map<number, Photo[]>()
       for (const p of photos.value) {
-        const y = new Date(p.takenAt * 1000).getFullYear()
+        const y = photoLocalDate(p).getUTCFullYear()
         if (!map.has(y)) map.set(y, [])
         map.get(y)!.push(p)
       }
