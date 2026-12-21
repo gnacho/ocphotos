@@ -23,18 +23,31 @@
         />
 
         <label class="set-label" for="scan-root" v-text="$gettext('Folder')" />
-        <input
-          id="scan-root"
-          v-model="draft"
-          class="set-input"
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          :placeholder="defaultPlaceholder"
-          :aria-invalid="formatProblem ? 'true' : 'false'"
-          :aria-describedby="formatProblem ? 'scan-root-problem' : 'scan-root-effective'"
-          @keyup.enter="save"
-        />
+        <!-- El campo de texto se queda: escribir "Fotos" es más rápido que
+             navegar, y el botón no está disponible hasta que el host sabe cuál
+             es tu espacio personal (#198). -->
+        <div class="set-row">
+          <input
+            id="scan-root"
+            v-model="draft"
+            class="set-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            :placeholder="defaultPlaceholder"
+            :aria-invalid="formatProblem ? 'true' : 'false'"
+            :aria-describedby="formatProblem ? 'scan-root-problem' : 'scan-root-effective'"
+            @keyup.enter="save"
+          />
+          <button
+            v-if="canBrowse"
+            class="set-secondary set-browse"
+            type="button"
+            :disabled="saving"
+            @click="browse"
+            v-text="$gettext('Browse…')"
+          />
+        </div>
 
         <!-- El formato se comprueba aquí mismo: un "Fotos/../etc" no necesita
              un viaje al servidor para saberse mal, y el 400 del backend llega
@@ -59,9 +72,13 @@
             @click="save"
             v-text="saving ? $gettext('Saving…') : $gettext('Save')"
           />
+          <!-- set-secondary es el aspecto y set-clear es la identidad. Iban
+               juntas hasta que un segundo botón secundario entró en la pantalla
+               (#198) y los tests que buscaban "el secundario" pasaron a
+               encontrar el de examinar. -->
           <button
             v-if="settings.scanRoot !== ''"
-            class="set-secondary"
+            class="set-secondary set-clear"
             :disabled="saving"
             @click="useServerDefault"
             v-text="$gettext('Use the server folder')"
@@ -80,7 +97,7 @@
         <p class="set-effective" v-text="lastScanLabel" />
         <div class="set-actions">
           <button
-            class="set-secondary"
+            class="set-secondary set-rescan"
             :disabled="rescanning"
             @click="rescanNow"
             v-text="rescanning ? $gettext('Scanning…') : $gettext('Scan now')"
@@ -92,8 +109,15 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, onMounted, ref } from 'vue'
+import { computed, defineComponent, markRaw, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import {
+  createFileRouteOptions,
+  LocationPickerModal,
+  useModals,
+  useSpacesStore
+} from '@opencloud-eu/web-pkg'
+import type { Resource } from '@opencloud-eu/web-client'
 import {
   usePhotoLibrary,
   errorMessage,
@@ -101,6 +125,22 @@ import {
   ApiError,
   PhotoSettings
 } from '../composables/usePhotoLibrary'
+
+/**
+ * La carpeta que elige el selector sale con la ruta del espacio en el que se
+ * navegó ("/Fotos/2026"), pero este ajuste es la carpeta a buscar DENTRO DE
+ * CADA espacio, así que lo que se guarda es la ruta sin el ancla: "Fotos/2026".
+ *
+ * La raíz es el único caso que no se puede dejar tal cual: quitarle la barra
+ * daría "", que en este contrato significa "usa la carpeta del servidor" y no
+ * "todo el espacio". Son cosas distintas y el usuario acaba de pedir la
+ * segunda, así que se conserva el "/" explícito, que es como lo escribe
+ * NormaliseScanRoot en el backend.
+ */
+export const scanRootFromPickedPath = (path: string): string => {
+  const trimmed = path.trim().replace(/^\/+|\/+$/g, '')
+  return trimmed === '' ? '/' : trimmed
+}
 
 const EMPTY: PhotoSettings = {
   scanRoot: '',
@@ -114,6 +154,8 @@ export default defineComponent({
   setup() {
     const { $gettext, interpolate, current } = useGettext()
     const { fetchSettings, saveScanRoot, rescan } = usePhotoLibrary()
+    const { dispatchModal } = useModals()
+    const spacesStore = useSpacesStore()
 
     const loading = ref(true)
     const loadError = ref<string | null>(null)
@@ -207,6 +249,40 @@ export default defineComponent({
       await apply('')
     }
 
+    // El selector arranca en el espacio personal porque es donde está la
+    // carpeta de fotos de casi todo el mundo, pero dentro se puede navegar a
+    // cualquier espacio: de lo elegido solo se usa la ruta, nunca el espacio.
+    // Si el host todavía no tiene espacio personal, el botón no aparece en vez
+    // de aparecer y fallar al pulsarlo.
+    const canBrowse = computed(() => spacesStore.personalSpace !== undefined)
+
+    const browse = () => {
+      const space = spacesStore.personalSpace
+      if (space === undefined) return
+      const { params, query } = createFileRouteOptions(space, { path: '/' })
+
+      dispatchModal({
+        elementClass: 'location-picker-modal',
+        title: $gettext('Choose the photos folder'),
+        customComponent: markRaw(LocationPickerModal),
+        hideActions: true,
+        customComponentAttrs: () => ({
+          submitButtonTitle: $gettext('Use this folder'),
+          parentFolderLink: { name: 'files-spaces-generic', params, query },
+          callbackFn: (resources: Resource[]) => {
+            const picked = resources?.[0]
+            if (picked === undefined) return
+            // Rellena el campo en vez de guardar: la carpeta elegida sigue
+            // pasando por el mismo botón de guardar y el mismo 400 del
+            // servidor que una escrita a mano, que es la única comprobación
+            // que sabe si existe en tus espacios.
+            draft.value = scanRootFromPickedPath(picked.path ?? '')
+          }
+        }),
+        focusTrapInitial: false
+      })
+    }
+
     const rescanNow = async () => {
       rescanning.value = true
       try {
@@ -241,7 +317,9 @@ export default defineComponent({
       load,
       save,
       useServerDefault,
-      rescanNow
+      rescanNow,
+      canBrowse,
+      browse
     }
   }
 })
@@ -310,6 +388,17 @@ export default defineComponent({
 }
 .set-input[aria-invalid='true'] {
   border-color: var(--oc-role-error, #b42318);
+}
+/* El campo manda y el botón ocupa lo suyo: en un móvil el nombre de la
+   carpeta sigue siendo lo que hay que poder leer. */
+.set-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.set-browse {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .set-effective,
 .set-problem,

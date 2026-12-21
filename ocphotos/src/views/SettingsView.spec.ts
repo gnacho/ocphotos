@@ -9,6 +9,33 @@ const state = vi.hoisted(() => ({
   rescan: vi.fn()
 }))
 
+// The folder picker is the host's: this view asks OpenCloud Web to open it and
+// takes the answer. The double stands in for that half so the tests can assert
+// WHAT is asked for (which modal, starting where) without a running host.
+const host = vi.hoisted(() => ({
+  dispatchModal: vi.fn(),
+  createFileRouteOptions: vi.fn(),
+  personalSpace: undefined as { id: string; name: string } | undefined
+}))
+
+vi.mock('@opencloud-eu/web-pkg', () => ({
+  useModals: () => ({ dispatchModal: host.dispatchModal }),
+  useSpacesStore: () => ({
+    // A getter so each mount reads the current value: the view decides whether
+    // to offer the button from it, and a test needs to take it away.
+    get personalSpace(): { id: string; name: string } | undefined {
+      return host.personalSpace
+    }
+  }),
+  createFileRouteOptions: (...args: unknown[]) => {
+    host.createFileRouteOptions(...args)
+    return { params: { driveAliasAndItem: 'personal/alice' }, query: {} }
+  },
+  // Identified by name in the assertions: the tests check WHICH modal the view
+  // asked for, not what it looks like, so it renders nothing.
+  LocationPickerModal: { name: 'LocationPickerModal', render: (): null => null }
+}))
+
 vi.mock('../composables/usePhotoLibrary', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../composables/usePhotoLibrary')>()
   return {
@@ -63,6 +90,7 @@ const mountView = async () => {
 describe('SettingsView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    host.personalSpace = { id: 'space-1', name: 'Alice' }
     state.fetchSettings.mockResolvedValue(settings())
     state.saveScanRoot.mockImplementation((root: string) =>
       Promise.resolve(settings({ scanRoot: root, effectiveScanRoot: root === '' ? 'Fotos' : root }))
@@ -157,7 +185,7 @@ describe('SettingsView', () => {
       settings({ scanRoot: 'Camera', effectiveScanRoot: 'Camera' })
     )
     const wrapper = await mountView()
-    await wrapper.find('.set-secondary').trigger('click')
+    await wrapper.find('.set-clear').trigger('click')
     await flush()
 
     expect(state.saveScanRoot).toHaveBeenCalledWith('')
@@ -167,7 +195,9 @@ describe('SettingsView', () => {
 
   it('hides the clear button when there is nothing of your own to clear', async () => {
     const wrapper = await mountView()
-    expect(wrapper.find('.set-secondary').text()).toBe('Scan now')
+    // By its own class, not by being "the secondary button": there are three
+    // of those now and counting them tested the layout, not the behaviour.
+    expect(wrapper.find('.set-clear').exists()).toBe(false)
   })
 
   it('refreshes the scan date after asking for a scan', async () => {
@@ -175,8 +205,7 @@ describe('SettingsView', () => {
       .mockResolvedValueOnce(settings())
       .mockResolvedValueOnce(settings({ lastScanAt: 1766000000 }))
     const wrapper = await mountView()
-    const buttons = wrapper.findAll('.set-secondary')
-    await buttons[buttons.length - 1].trigger('click')
+    await wrapper.find('.set-rescan').trigger('click')
     await flush()
 
     expect(state.rescan).toHaveBeenCalled()
@@ -192,6 +221,119 @@ describe('SettingsView', () => {
     state.fetchSettings.mockResolvedValue(settings({ scanRoot: 'Camera' }))
     await wrapper.find('.set-retry').trigger('click')
     await flush()
+    expect(wrapper.find('input#scan-root').exists()).toBe(true)
+  })
+})
+
+// Returns the callbackFn the view handed to the host, which is where the
+// picked folder arrives. Reading it out of the dispatched modal rather than
+// stubbing the modal keeps the test tied to the contract the host actually
+// calls.
+const pickedFolderCallback = (): ((resources: { path?: string }[]) => void) => {
+  const [modal] = host.dispatchModal.mock.calls[0] as [
+    { customComponentAttrs: () => { callbackFn: (resources: { path?: string }[]) => void } }
+  ]
+  return modal.customComponentAttrs().callbackFn
+}
+
+describe('SettingsView, choosing the folder instead of typing it', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    host.personalSpace = { id: 'space-1', name: 'Alice' }
+    state.fetchSettings.mockResolvedValue(settings())
+    state.saveScanRoot.mockImplementation((root: string) =>
+      Promise.resolve(settings({ scanRoot: root, effectiveScanRoot: root === '' ? 'Fotos' : root }))
+    )
+  })
+
+  it("asks the host for its folder picker, starting at the personal space's root", async () => {
+    const wrapper = await mountView()
+    await wrapper.find('.set-browse').trigger('click')
+
+    // #198 said this needed a new backend endpoint listing folders over DAV.
+    // It does not: the host already ships the picker, and an endpoint of ours
+    // would have been a second way to read the same spaces.
+    expect(host.dispatchModal).toHaveBeenCalledTimes(1)
+    const [modal] = host.dispatchModal.mock.calls[0] as [
+      { customComponent: { name: string }; customComponentAttrs: () => Record<string, unknown> }
+    ]
+    expect(modal.customComponent.name).toBe('LocationPickerModal')
+    expect(modal.customComponentAttrs().parentFolderLink).toEqual({
+      name: 'files-spaces-generic',
+      params: { driveAliasAndItem: 'personal/alice' },
+      query: {}
+    })
+    // Starting anywhere else means the first thing the owner has to do in the
+    // picker is navigate out of it.
+    expect(host.createFileRouteOptions).toHaveBeenCalledWith(
+      { id: 'space-1', name: 'Alice' },
+      { path: '/' }
+    )
+  })
+
+  it('fills the field with the folder relative to its space, not the path it was browsed at', async () => {
+    const wrapper = await mountView()
+    await wrapper.find('.set-browse').trigger('click')
+
+    pickedFolderCallback()([{ path: '/Fotos/2026' }])
+    await flush()
+
+    // The picker answers with a path anchored in the space it was browsed in,
+    // and this setting is the folder to look for INSIDE EACH space. Saving the
+    // anchored one would send a leading slash the server has to strip, and
+    // show the owner a folder name they did not recognise.
+    expect((wrapper.find('input#scan-root').element as HTMLInputElement).value).toBe('Fotos/2026')
+  })
+
+  it('keeps the whole space as the explicit “/” when the root is picked', async () => {
+    const wrapper = await mountView()
+    await wrapper.find('.set-browse').trigger('click')
+
+    pickedFolderCallback()([{ path: '/' }])
+    await flush()
+
+    // "" and "/" are NOT the same in this contract: "" means "use the folder
+    // configured on the server" and "/" means "the whole space". Somebody who
+    // walked to the root and pressed the button asked for the second one.
+    expect((wrapper.find('input#scan-root').element as HTMLInputElement).value).toBe('/')
+  })
+
+  it('does not save on its own: the picked folder still goes through Save', async () => {
+    const wrapper = await mountView()
+    await wrapper.find('.set-browse').trigger('click')
+    pickedFolderCallback()([{ path: '/Camera' }])
+    await flush()
+
+    // Picking is not committing. The owner gets to look at it first, and the
+    // folder takes the same route as a typed one - including the server's 400
+    // when it does not exist, which is the only check that knows.
+    expect(state.saveScanRoot).not.toHaveBeenCalled()
+
+    await wrapper.find('.set-primary').trigger('click')
+    await flush()
+    expect(state.saveScanRoot).toHaveBeenCalledWith('Camera')
+    expect(wrapper.text()).toContain('Saved. Scanning Camera from now on.')
+  })
+
+  it('ignores a pick that brought nothing rather than clearing the field', async () => {
+    state.fetchSettings.mockResolvedValue(settings({ scanRoot: 'Camera' }))
+    const wrapper = await mountView()
+    await wrapper.find('.set-browse').trigger('click')
+
+    pickedFolderCallback()([])
+    await flush()
+
+    // An empty answer would otherwise become "", which is a real value here:
+    // it would silently switch the owner back to the server's folder.
+    expect((wrapper.find('input#scan-root').element as HTMLInputElement).value).toBe('Camera')
+  })
+
+  it('offers no picker when the host has no personal space, instead of one that fails', async () => {
+    host.personalSpace = undefined
+    const wrapper = await mountView()
+
+    expect(wrapper.find('.set-browse').exists()).toBe(false)
+    // And the way that worked before this existed still works.
     expect(wrapper.find('input#scan-root').exists()).toBe(true)
   })
 })
