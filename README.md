@@ -56,7 +56,8 @@ the metadata index (EXIF, GPS, tags, albums, hashes) and generates thumbnails, i
 - **Settings**: the folder the scan looks into is chosen **per user** from the app, with
   the server one as the default and the date of the last finished scan in sight
   ([ocapps#37](https://github.com/gnacho/ocapps/issues/37)). Before this, changing it meant
-  editing the service configuration and restarting it.
+  editing the service configuration and restarting it. You can type the name or pick it with
+  OpenCloud's own folder picker ([#198](https://github.com/gnacho/ocphotos/issues/198)).
 - **Videos**: posters generated with ffmpeg (the timeline shows a real frame) and playback
   via a **signed same-origin URL with HTTP Range** streaming.
 - **Favorites**, **auto-sync** (new photos show up on their own) and **HEIC/HEIF** support
