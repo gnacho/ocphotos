@@ -18,7 +18,7 @@
     "test:coverage": "NODE_OPTIONS=--unhandled-rejections=throw vitest run --coverage"
   },
   "devDependencies": {
-    "@opencloud-eu/eslint-config": "^8.3.0",
+    "@opencloud-eu/eslint-config": "^9.0.0",
     "@opencloud-eu/extension-sdk": "^8.3.0",
     "@opencloud-eu/prettier-config": "^8.3.0",
     "@opencloud-eu/tsconfig": "^8.3.0",
