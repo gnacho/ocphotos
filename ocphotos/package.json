@@ -18,12 +18,12 @@
     "test:coverage": "NODE_OPTIONS=--unhandled-rejections=throw vitest run --coverage"
   },
   "devDependencies": {
-    "@opencloud-eu/eslint-config": "^8.3.0",
-    "@opencloud-eu/extension-sdk": "^8.3.0",
-    "@opencloud-eu/prettier-config": "^8.3.0",
-    "@opencloud-eu/tsconfig": "^8.3.0",
-    "@opencloud-eu/web-client": "^8.3.0",
-    "@opencloud-eu/web-pkg": "^8.3.0",
+    "@opencloud-eu/eslint-config": "^9.0.0",
+    "@opencloud-eu/extension-sdk": "^9.0.0",
+    "@opencloud-eu/prettier-config": "^9.0.0",
+    "@opencloud-eu/tsconfig": "^9.0.0",
+    "@opencloud-eu/web-client": "^9.0.0",
+    "@opencloud-eu/web-pkg": "^9.0.0",
     "@types/leaflet": "^1.9.23",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vitest/coverage-v8": "^4.1.12",
