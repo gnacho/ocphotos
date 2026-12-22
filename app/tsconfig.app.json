@@ -30,5 +30,8 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Runs in Node, not in the browser: it reads the stylesheet off disk and asks
+  // Tailwind to build it. Typed by tsconfig.node.json instead.
+  "exclude": ["src/styles.spec.ts"]
 }

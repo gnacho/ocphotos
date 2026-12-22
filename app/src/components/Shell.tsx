@@ -173,7 +173,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar…"
-              className="w-full rounded-full border border-app bg-surface py-1.5 pl-9 pr-3 text-sm text-main outline-none placeholder-faint focus:border-sky-600"
+              className="w-full rounded-full border border-app bg-surface py-1.5 pl-9 pr-3 text-sm text-main outline-none placeholder:text-faint focus:border-sky-600"
             />
           </div>
           <button onClick={toggleTheme} className="rounded-full p-1.5 hover:bg-raised" aria-label="Cambiar tema">
