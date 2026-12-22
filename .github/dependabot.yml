@@ -16,6 +16,16 @@ updates:
         update-types:
           - minor
           - patch
+      # The six @opencloud-eu packages are one release train and move
+      # together. Ungrouped, 8.3.0 -> 9.0.0 arrived as five separate pull
+      # requests, each regenerating the lockfile on its own, and
+      # @opencloud-eu/web-client never arrived at all because
+      # open-pull-requests-limit is 5.
+      opencloud-major:
+        patterns:
+          - '@opencloud-eu/*'
+        update-types:
+          - major
 
   - package-ecosystem: npm
     directory: /app
