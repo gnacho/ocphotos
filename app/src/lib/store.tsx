@@ -6,6 +6,7 @@ import type { DavEntry } from './opencloud'
 import { groupByDay } from './groupByDay'
 import { clearImageCache } from './images'
 import { StoreCtx } from '@/hooks/useStore'
+import { assertJson } from './api'
 
 /**
  * Tres modos de datos:
@@ -14,6 +15,7 @@ import { StoreCtx } from '@/hooks/useStore'
  *  - demo: datos sintéticos
  */
 type Mode = 'demo' | 'opencloud' | 'service'
+
 
 interface ServiceAsset {
   id: number
@@ -125,6 +127,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     })
     if (!res.ok) throw new Error(`API respondió ${res.status}`)
+    assertJson(res, path)
     return res
   }, [])
 
@@ -174,7 +177,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const token = localStorage.getItem(SVC_TOKEN) ?? ''
     fetch('/api/stats', { headers: token ? { Authorization: `Bearer ${token}` } : {} })
-      .then((r) => (r.ok ? r.json() : null))
+      // Aquí un 200 que no es JSON sí significa "no hay servicio": un alojamiento
+      // estático devuelve el index.html de la propia PWA para cualquier ruta que
+      // no conoce. Se descarta sin ruido en vez de dejar que reviente el parser.
+      .then((r) => (r.ok && (r.headers.get('content-type') ?? '').includes('json') ? r.json() : null))
       .then((st) => { if (st) connectService(token) })
       .catch(() => { /* sin servicio: modo demo */ })
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -29,7 +29,20 @@ function jsonResponse(body: unknown, status = 200) {
   return {
     ok: status >= 200 && status < 300,
     status,
+    headers: new Headers({ 'content-type': 'application/json' }),
     json: () => Promise.resolve(body),
+  } as unknown as Response
+}
+
+// What the web UI answers when the API route is not proxied: a correct status
+// and its own index.html. Parsing that is where "Unexpected token '<'" came
+// from, so the tests have to be able to produce it.
+function htmlResponse(status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
+    json: () => Promise.reject(new SyntaxError(`Unexpected token '<', "<!DOCTYPE "... is not valid JSON`)),
   } as unknown as Response
 }
 
@@ -225,6 +238,36 @@ describe('store in service mode', () => {
     expect(result.current.mode).toBe('demo')
     expect(result.current.connection.status).toBe('error')
     expect(result.current.connection.message).toBe('API respondió 502')
+  })
+
+  it('name the proxy when a misrouted call answers 200 with the web UI', async () => {
+    // No `location` for the API route: the web UI answers instead.
+    fetchMock.mockImplementation(() => Promise.resolve(htmlResponse()))
+    const { result } = await mountStore()
+
+    await act(async () => {
+      await result.current.connectService('tok')
+    })
+
+    expect(result.current.mode).toBe('demo')
+    expect(result.current.connection.status).toBe('error')
+    const message = result.current.connection.message ?? ''
+    expect(message).toContain('/api/stats')
+    expect(message).toContain('text/html')
+    expect(message).toContain('deploy/README.md')
+    // The parser error is what the user used to be shown instead.
+    expect(message).not.toContain('Unexpected token')
+  })
+
+  it('stay in demo mode without complaining when a static host serves the SPA for /api/stats', async () => {
+    // A static host rewrites unknown paths to index.html, so here a non-JSON
+    // 200 really does mean there is no service: no error is due.
+    fetchMock.mockImplementation(() => Promise.resolve(htmlResponse()))
+    const { result } = await mountStore()
+
+    expect(result.current.mode).toBe('demo')
+    expect(result.current.connection.status).toBe('idle')
+    expect(result.current.connection.message).toBeUndefined()
   })
 
   it('paginate with the keyset cursor of the last asset', async () => {
