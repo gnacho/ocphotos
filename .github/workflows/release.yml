@@ -57,11 +57,11 @@ jobs:
             exit 1
           fi
           mkdir -p "apps/${APP}"
-          cp -r ocphotos/dist/. "apps/${APP}/"
+          cp -R ocphotos/dist/. "apps/${APP}/"
           cd apps
           zip -r "../${APP}-${VERSION}.zip" "${APP}/"
           cd ..
-          ls -la *.zip
+          ls -la ./*.zip
 
       - name: Release
         uses: softprops/action-gh-release@v3
