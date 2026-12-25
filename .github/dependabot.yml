@@ -26,6 +26,36 @@ updates:
           - '@opencloud-eu/*'
         update-types:
           - major
+      # The group above was right and incomplete: the same reasoning was never
+      # applied to the other families. The vitest peers are exact versions
+      # rather than ranges:
+      #
+      #   @vitest/coverage-v8@5.1.2   peer: { vitest: "5.1.2" }
+      #   @vitest/coverage-v8@4.1.12  peer: { vitest: "4.1.12" }
+      #
+      # In ocnews that cost a hand-written pull request (gnacho/ocnews#209):
+      # both single-package pull requests left an unsatisfiable peer and
+      # neither merge order was valid.
+      vitest-major:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
+        update-types:
+          - major
+      # vue-router@5.7.7 peers vue at '^3.5.34 || ^3.6.0-0 || ^4.0.0-0' and
+      # @vitejs/plugin-vue@6.1.2 peers vue at '^3.2.25 || ^3.6.0-rc.15'.
+      #
+      # vue-tsc is deliberately NOT here despite the name, and a 'vue*' pattern
+      # would have included it. It peers only 'typescript: >=5.0.0' and nothing
+      # from Vue at all - vuejs/language-tools on its own track, 3.4.4 against
+      # vue 3.5.48.
+      vue-major:
+        patterns:
+          - 'vue'
+          - 'vue-router'
+          - '@vitejs/plugin-vue'
+        update-types:
+          - major
 
   - package-ecosystem: npm
     directory: /app
@@ -42,6 +72,50 @@ updates:
         update-types:
           - minor
           - patch
+      react-major:
+        patterns:
+          - 'react'
+          - 'react-dom'
+          - '@types/react'
+          - '@types/react-dom'
+        update-types:
+          - major
+      vitest-major:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
+        update-types:
+          - major
+      # tailwindcss, @tailwindcss/vite and @tailwindcss/oxide ship from the
+      # same repository at the same version. tailwind-merge is deliberately
+      # absent even though it is a dependency here: different author, different
+      # release train (dcastil/tailwind-merge at 3.x against
+      # tailwindlabs/tailwindcss at 4.x), so a '*tailwind*' pattern would have
+      # grouped two unrelated packages and held a Tailwind major hostage.
+      tailwind-major:
+        patterns:
+          - 'tailwindcss'
+          - '@tailwindcss/*'
+        update-types:
+          - major
+      eslint-major:
+        patterns:
+          - 'eslint'
+          - '@eslint/*'
+          - 'typescript-eslint'
+          - 'eslint-plugin-*'
+        update-types:
+          - major
+      # 26 packages, and unlike the others these are not pinned to each other:
+      # @radix-ui/react-dialog peers react at '^16.8 || ^17.0 || ^18.0 || ^19.0'
+      # and @types/react at '*'. This group exists for a different reason - a
+      # Radix-wide major would open 26 pull requests against a limit of 5, and
+      # the other 21 would never be created. That failure is silent.
+      radix-major:
+        patterns:
+          - '@radix-ui/*'
+        update-types:
+          - major
 
   - package-ecosystem: github-actions
     directory: /
