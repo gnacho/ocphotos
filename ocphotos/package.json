@@ -34,11 +34,11 @@
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^4.1.12",
     "vue": "^3.5.48",
     "vue-router": "^5.7.6",
-    "vue-tsc": "^3.4.3",
+    "vue-tsc": "^3.4.4",
     "vue3-gettext": "^4.0.1"
   },
   "dependencies": {
