@@ -25,7 +25,7 @@ independiente que habla con OpenCloud por WebDAV/Graph/OIDC, la misma forma que 
 
 ## Estado
 
-La extensión nativa es la que se usa a diario: versión 1.9.0, desplegada en
+La extensión nativa es la que se usa a diario: versión 1.9.1, desplegada en
 `drive.domatix.cloud`. Cubre timeline por días, recuerdos, explorar, álbumes, lugares, archivo,
 duplicados, etiquetas, carpetas, mapa, favoritos y visor a pantalla completa con vídeo y descarga.
 La carpeta que se indexa se elige en Ajustes, escribiéndola o navegando con el selector de
