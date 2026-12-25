@@ -1,1 +1,22 @@
 autoInstallPeers: true
+
+# Security pins, kept here rather than in `pnpm.overrides` in package.json.
+#
+# pnpm 11 no longer reads the `pnpm` field at all. It ignores it with a warning
+# and exits 0, so every pin below silently disappears from the lockfile and the
+# tree resolves back to the vulnerable versions - measured on this repo,
+# adm-zip 0.6.1 -> 0.5.18 and axios 1.22.0 -> 1.13.5 (#232). Both pnpm 10.15+
+# and pnpm 11 read this block, so it survives whichever version runs.
+#
+# scripts/check-overrides.mjs parses this file and fails the build if the
+# lockfile stops matching it, or if anyone puts `pnpm.overrides` back.
+overrides:
+  axios: ^1.20.0
+  adm-zip: ^0.6.1
+  brace-expansion: ^5.0.12
+  'minimatch@<11.0.10': ^11.0.10
+  'glob@<14.0.6': ^14.0.6
+  'cross-spawn@<7.1.1': ^7.1.1
+  'dompurify@<3.5.0': ^3.5.0
+  'ws@<8.23.0': ^8.23.0
+  'fast-xml-parser@<5.12.1': ^5.12.1
