@@ -264,3 +264,10 @@ Este apartado sustituye a las limitaciones descritas en §12 y corrige la lista 
 
 - Reconocimiento facial. El servicio no tiene tablas de caras ni endpoints de personas, y el panel "Personas" de la PWA funciona con datos demo. Es el único frente grande que queda y necesita un microservicio de ML aparte (Immich usa FastAPI con modelos ONNX, InsightFace para caras y CLIP para búsqueda semántica).
 - Deuda menor: la cobertura de algunas vistas está entre el 42 % y el 60 %, `index.ts` se queda en el 40,9 % porque los imports dinámicos de cada ruta no se ejecutan en tests unitarios, y la alerta de `deepmerge` sigue abierta sin parche publicado por el upstream.
+
+
+---
+
+## 14. Estado a 29 de diciembre de 2026: v1.10.0 publicada
+
+La 1.10.0 amplía el ajuste de carpeta a una lista: Ajustes edita varias carpetas de las que indexar y, dentro de ellas, subcarpetas que se ignoran. El backend (ocapps#187) guarda ambas listas por usuario (`scan_roots` e `ignored_folders` en `owner_settings`, migración 007), recorre todas las raíces en una sola pasada del escáner saltando los subárboles ignorados y retira lo que queda fuera de ellas sin borrar ficheros, de modo que quitar una raíz o ignorar una subcarpeta la saca de la galería y añadirla la devuelve. Cada carpeta se valida contra los espacios antes de guardar y una ignorada tiene que colgar de alguna raíz escaneada. La extensión (ocphotos#237) pinta las dos listas con añadir por texto o con el selector de OpenCloud, quitar y guardar; los textos nuevos están en castellano y alemán.
