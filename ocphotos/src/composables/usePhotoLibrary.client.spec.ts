@@ -753,10 +753,47 @@ describe('usePhotoLibrary API client', () => {
     expect(urls()[0]).toBe('/ocphotos-api/api/settings')
     expect(got).toEqual({
       scanRoot: '',
+      scanRoots: [],
       defaultScanRoot: 'Fotos',
       effectiveScanRoot: 'Fotos',
+      effectiveScanRoots: ['Fotos'],
+      ignoredFolders: [],
       lastScanAt: null
     })
+  })
+
+  it('reads the folder lists when the backend sends them', async () => {
+    fetchMock.mockResolvedValueOnce(
+      response({
+        scanRoot: '',
+        scanRoots: ['Fotos', 'Familia'],
+        defaultScanRoot: 'Fotos',
+        effectiveScanRoot: 'Fotos',
+        effectiveScanRoots: ['Fotos', 'Familia'],
+        ignoredFolders: ['Fotos/Tapiz'],
+        lastScanAt: 1766000000
+      })
+    )
+    const lib = await load()
+
+    const got = await lib.fetchSettings()
+
+    expect(got.scanRoots).toEqual(['Fotos', 'Familia'])
+    expect(got.effectiveScanRoots).toEqual(['Fotos', 'Familia'])
+    expect(got.ignoredFolders).toEqual(['Fotos/Tapiz'])
+  })
+
+  it('sends both lists when saving the folders of the scan', async () => {
+    fetchMock.mockResolvedValueOnce(
+      response({ scanRoots: ['Fotos'], ignoredFolders: ['Fotos/Tapiz'] })
+    )
+    const lib = await load()
+
+    await lib.saveSettings({ scanRoots: ['Fotos'], ignoredFolders: ['Fotos/Tapiz'] })
+
+    expect(initOf(0).method).toBe('PUT')
+    expect(urls()[0]).toBe('/ocphotos-api/api/settings')
+    expect(bodyOf(0)).toEqual({ scanRoots: ['Fotos'], ignoredFolders: ['Fotos/Tapiz'] })
   })
 
   it('always sends scanRoot, so clearing it is not read as "leave it alone"', async () => {
@@ -809,6 +846,28 @@ describe('invalidScanRootFormat', () => {
     const { invalidScanRootFormat } = await import('../composables/usePhotoLibrary')
     for (const v of invalid) {
       expect(invalidScanRootFormat(v), `${JSON.stringify(v)} should be rejected`).toBe(true)
+    }
+  })
+})
+
+describe('ignored folders', () => {
+  it('accepts only folders inside one of the scanned roots', async () => {
+    const { folderUnderAnyRoot } = await import('../composables/usePhotoLibrary')
+    expect(folderUnderAnyRoot('Fotos/Tapiz', ['Fotos'])).toBe(true)
+    expect(folderUnderAnyRoot('Fotos/2024/Tapiz', ['Fotos', 'Familia'])).toBe(true)
+    expect(folderUnderAnyRoot('Fotos2/Tapiz', ['Fotos'])).toBe(false)
+    expect(folderUnderAnyRoot('Fotos', ['Fotos'])).toBe(false)
+    expect(folderUnderAnyRoot('Camera/Sub', ['/'])).toBe(true)
+    expect(folderUnderAnyRoot('Camera/Sub', ['Fotos'])).toBe(false)
+  })
+
+  it('rejects an empty folder and the whole space', async () => {
+    const { invalidIgnoredFolderFormat } = await import('../composables/usePhotoLibrary')
+    for (const v of ['', '  ', '/', '//', 'Fotos/../etc', 'a//b', 'Fotos\\Ana']) {
+      expect(invalidIgnoredFolderFormat(v), `${JSON.stringify(v)} should be rejected`).toBe(true)
+    }
+    for (const v of ['Fotos/Tapiz', 'Fotos/2024/Tapiz', 'gestion/Fotos']) {
+      expect(invalidIgnoredFolderFormat(v), `${JSON.stringify(v)} should be accepted`).toBe(false)
     }
   })
 })

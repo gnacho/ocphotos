@@ -1,11 +1,15 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import SettingsView from './SettingsView.vue'
-import { ApiError, type PhotoSettings } from '../composables/usePhotoLibrary'
+import {
+  ApiError,
+  type PhotoSettings,
+  type PhotoSettingsUpdate
+} from '../composables/usePhotoLibrary'
 
 const state = vi.hoisted(() => ({
   fetchSettings: vi.fn(),
-  saveScanRoot: vi.fn(),
+  saveSettings: vi.fn(),
   rescan: vi.fn()
 }))
 
@@ -42,7 +46,7 @@ vi.mock('../composables/usePhotoLibrary', async (importOriginal) => {
     ...actual,
     usePhotoLibrary: () => ({
       fetchSettings: state.fetchSettings,
-      saveScanRoot: state.saveScanRoot,
+      saveSettings: state.saveSettings,
       rescan: state.rescan
     })
   }
@@ -71,11 +75,25 @@ const flush = async () => {
 
 const settings = (over: Partial<PhotoSettings> = {}): PhotoSettings => ({
   scanRoot: '',
+  scanRoots: [],
   defaultScanRoot: 'Fotos',
   effectiveScanRoot: 'Fotos',
+  effectiveScanRoots: ['Fotos'],
+  ignoredFolders: [],
   lastScanAt: null,
   ...over
 })
+
+/** Respuesta del backend tras guardar lo que se le manda. */
+const savedSettings = (update: PhotoSettingsUpdate): PhotoSettings => {
+  const roots = update.scanRoots ?? []
+  return settings({
+    scanRoots: roots,
+    effectiveScanRoot: roots[0] ?? 'Fotos',
+    effectiveScanRoots: roots.length ? roots : ['Fotos'],
+    ignoredFolders: update.ignoredFolders ?? []
+  })
+}
 
 const mountView = async () => {
   // $gettext in the template comes from the global plugin of the host, not
@@ -92,8 +110,8 @@ describe('SettingsView', () => {
     vi.clearAllMocks()
     host.personalSpace = { id: 'space-1', name: 'Alice' }
     state.fetchSettings.mockResolvedValue(settings())
-    state.saveScanRoot.mockImplementation((root: string) =>
-      Promise.resolve(settings({ scanRoot: root, effectiveScanRoot: root === '' ? 'Fotos' : root }))
+    state.saveSettings.mockImplementation((update: PhotoSettingsUpdate) =>
+      Promise.resolve(savedSettings(update))
     )
     state.rescan.mockResolvedValue(undefined)
   })
@@ -119,42 +137,139 @@ describe('SettingsView', () => {
     expect(wrapper.text()).not.toContain('1766000000')
   })
 
-  it('saves the folder and confirms the new one', async () => {
+  it('adds a folder from the input and saves the list', async () => {
     const wrapper = await mountView()
     await wrapper.find('input#scan-root').setValue('  Camera  ')
+    await wrapper.find('.set-add').trigger('click')
+    await flush()
+
+    expect(wrapper.findAll('.set-folder-path').map((n) => n.text())).toEqual(['Camera'])
     await wrapper.find('.set-primary').trigger('click')
     await flush()
 
     // Trimmed before sending: a trailing space is a different folder on the
     // server and nobody types one on purpose.
-    expect(state.saveScanRoot).toHaveBeenCalledWith('Camera')
+    expect(state.saveSettings).toHaveBeenCalledWith({
+      scanRoots: ['Camera'],
+      ignoredFolders: []
+    })
     expect(wrapper.text()).toContain('Saved. Scanning Camera from now on.')
     expect(wrapper.text()).toContain('Scanning Camera')
   })
 
-  it('refuses to send a folder that climbs out, with its own message', async () => {
+  it('keeps several folders and does not add the same one twice', async () => {
+    const wrapper = await mountView()
+    for (const name of ['Fotos', 'Familia', 'Fotos']) {
+      await wrapper.find('input#scan-root').setValue(name)
+      await wrapper.find('.set-add').trigger('click')
+    }
+    await flush()
+
+    expect(wrapper.findAll('.set-folder-path').map((n) => n.text())).toEqual(['Fotos', 'Familia'])
+    await wrapper.find('.set-primary').trigger('click')
+    await flush()
+    expect(state.saveSettings).toHaveBeenCalledWith({
+      scanRoots: ['Fotos', 'Familia'],
+      ignoredFolders: []
+    })
+    expect(wrapper.text()).toContain('Scanning Fotos, Familia')
+    expect(wrapper.text()).toContain('Saved. Scanning Fotos, Familia from now on.')
+  })
+
+  it('removes a folder from the list', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({
+        scanRoots: ['Fotos', 'Familia'],
+        effectiveScanRoots: ['Fotos', 'Familia'],
+        effectiveScanRoot: 'Fotos'
+      })
+    )
+    const wrapper = await mountView()
+    await wrapper.find('.set-remove').trigger('click')
+    await wrapper.find('.set-primary').trigger('click')
+    await flush()
+
+    expect(state.saveSettings).toHaveBeenCalledWith({
+      scanRoots: ['Familia'],
+      ignoredFolders: []
+    })
+  })
+
+  it('refuses to add a folder that climbs out, with its own message', async () => {
     const wrapper = await mountView()
     await wrapper.find('input#scan-root').setValue('Fotos/../etc')
 
     expect(wrapper.text()).toContain('Going up with “..” is not allowed.')
     expect(wrapper.find('input#scan-root').attributes('aria-invalid')).toBe('true')
-    expect((wrapper.find('.set-primary').element as HTMLButtonElement).disabled).toBe(true)
 
-    await wrapper.find('.set-primary').trigger('click')
+    await wrapper.find('.set-add').trigger('click')
     await flush()
-    expect(state.saveScanRoot).not.toHaveBeenCalled()
+    expect(wrapper.findAll('.set-folder-path')).toHaveLength(0)
   })
 
   it('does not offer to save a folder that has not changed', async () => {
-    state.fetchSettings.mockResolvedValue(settings({ scanRoot: 'Camera' }))
+    state.fetchSettings.mockResolvedValue(
+      settings({
+        scanRoots: ['Camera'],
+        effectiveScanRoots: ['Camera'],
+        effectiveScanRoot: 'Camera'
+      })
+    )
     const wrapper = await mountView()
     expect((wrapper.find('.set-primary').element as HTMLButtonElement).disabled).toBe(true)
     await wrapper.find('input#scan-root').setValue('Otra')
+    await wrapper.find('.set-add').trigger('click')
     expect((wrapper.find('.set-primary').element as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('adds an ignored folder inside a scanned one and saves both lists', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ scanRoots: ['Fotos'], effectiveScanRoots: ['Fotos'], effectiveScanRoot: 'Fotos' })
+    )
+    const wrapper = await mountView()
+    await wrapper.find('input#ignore-folder').setValue(' Fotos/Tapiz ')
+    await wrapper.find('.set-add-ignored').trigger('click')
+    await flush()
+
+    expect(wrapper.find('.set-remove-ignored').exists()).toBe(true)
+    await wrapper.find('.set-primary').trigger('click')
+    await flush()
+    expect(state.saveSettings).toHaveBeenCalledWith({
+      scanRoots: ['Fotos'],
+      ignoredFolders: ['Fotos/Tapiz']
+    })
+  })
+
+  it('refuses an ignored folder outside the scanned ones', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ scanRoots: ['Fotos'], effectiveScanRoots: ['Fotos'], effectiveScanRoot: 'Fotos' })
+    )
+    const wrapper = await mountView()
+    await wrapper.find('input#ignore-folder').setValue('Camera/Tapiz')
+    await wrapper.find('.set-add-ignored').trigger('click')
+    await flush()
+
+    expect(wrapper.text()).toContain(
+      'The ignored folder has to be inside one of the scanned folders.'
+    )
+    expect(wrapper.find('.set-remove-ignored').exists()).toBe(false)
+  })
+
+  it('refuses to ignore the whole space', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ scanRoots: ['Fotos'], effectiveScanRoots: ['Fotos'], effectiveScanRoot: 'Fotos' })
+    )
+    const wrapper = await mountView()
+    await wrapper.find('input#ignore-folder').setValue('/')
+    await wrapper.find('.set-add-ignored').trigger('click')
+    await flush()
+
+    expect(wrapper.text()).toContain('Going up with “..” is not allowed.')
+    expect(wrapper.find('.set-remove-ignored').exists()).toBe(false)
+  })
+
   it('translates a rejected folder instead of printing the English from the server', async () => {
-    state.saveScanRoot.mockRejectedValue(
+    state.saveSettings.mockRejectedValue(
       new ApiError(
         '/api/settings -> 400: the folder Camera does not exist in any of your spaces',
         400
@@ -162,6 +277,7 @@ describe('SettingsView', () => {
     )
     const wrapper = await mountView()
     await wrapper.find('input#scan-root').setValue('Camera')
+    await wrapper.find('.set-add').trigger('click')
     await wrapper.find('.set-primary').trigger('click')
     await flush()
 
@@ -170,9 +286,10 @@ describe('SettingsView', () => {
   })
 
   it('tells a server that could not check apart from a folder that is missing', async () => {
-    state.saveScanRoot.mockRejectedValue(new ApiError('/api/settings -> 503', 503))
+    state.saveSettings.mockRejectedValue(new ApiError('/api/settings -> 503', 503))
     const wrapper = await mountView()
     await wrapper.find('input#scan-root').setValue('Camera')
+    await wrapper.find('.set-add').trigger('click')
     await wrapper.find('.set-primary').trigger('click')
     await flush()
 
@@ -180,15 +297,20 @@ describe('SettingsView', () => {
     expect(wrapper.text()).not.toContain('There is no folder called')
   })
 
-  it('clears the folder back to the one on the server', async () => {
+  it('clears back to the folder on the server', async () => {
     state.fetchSettings.mockResolvedValue(
-      settings({ scanRoot: 'Camera', effectiveScanRoot: 'Camera' })
+      settings({
+        scanRoots: ['Camera'],
+        effectiveScanRoot: 'Camera',
+        effectiveScanRoots: ['Camera'],
+        ignoredFolders: ['Camera/Tapiz']
+      })
     )
     const wrapper = await mountView()
     await wrapper.find('.set-clear').trigger('click')
     await flush()
 
-    expect(state.saveScanRoot).toHaveBeenCalledWith('')
+    expect(state.saveSettings).toHaveBeenCalledWith({ scanRoots: [], ignoredFolders: [] })
     expect(wrapper.text()).toContain('Saved. Now using the folder configured on the server.')
     expect(wrapper.text()).toContain('set on the server')
   })
@@ -198,6 +320,12 @@ describe('SettingsView', () => {
     // By its own class, not by being "the secondary button": there are three
     // of those now and counting them tested the layout, not the behaviour.
     expect(wrapper.find('.set-clear').exists()).toBe(false)
+  })
+
+  it('shows the clear button when only ignored folders were configured', async () => {
+    state.fetchSettings.mockResolvedValue(settings({ ignoredFolders: ['Fotos/Tapiz'] }))
+    const wrapper = await mountView()
+    expect(wrapper.find('.set-clear').exists()).toBe(true)
   })
 
   it('refreshes the scan date after asking for a scan', async () => {
@@ -213,12 +341,136 @@ describe('SettingsView', () => {
     expect(wrapper.text()).toContain('Last finished scan:')
   })
 
+  it('says the server folder and labels “/” when the deployment has none', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ defaultScanRoot: '', effectiveScanRoot: '', effectiveScanRoots: [''] })
+    )
+    const wrapper = await mountView()
+    expect(wrapper.text()).toContain('Scanning /, set on the server')
+    expect(wrapper.find('input#scan-root').attributes('placeholder')).toBe('Folder on the server')
+  })
+
+  it('shows a single saved folder and several saved folders in the status line', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({
+        scanRoots: ['Camera'],
+        effectiveScanRoots: ['Camera'],
+        effectiveScanRoot: 'Camera'
+      })
+    )
+    let wrapper = await mountView()
+    expect(wrapper.text()).toContain('Scanning Camera')
+
+    state.fetchSettings.mockResolvedValue(
+      settings({
+        scanRoots: ['Fotos', 'Familia'],
+        effectiveScanRoots: ['Fotos', 'Familia'],
+        effectiveScanRoot: 'Fotos'
+      })
+    )
+    wrapper = await mountView()
+    expect(wrapper.text()).toContain('Scanning Fotos, Familia')
+  })
+
+  it('adds a folder pressing Enter, and does nothing with the field empty', async () => {
+    const wrapper = await mountView()
+    const input = wrapper.find('input#scan-root')
+    await input.trigger('keyup.enter')
+    expect(wrapper.findAll('.set-folder-path')).toHaveLength(0)
+
+    await input.setValue('Camera')
+    await input.trigger('keyup.enter')
+    await flush()
+    expect(wrapper.findAll('.set-folder-path').map((n) => n.text())).toEqual(['Camera'])
+  })
+
+  it('adds an ignored folder pressing Enter, and ignores an empty one', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ scanRoots: ['Fotos'], effectiveScanRoots: ['Fotos'], effectiveScanRoot: 'Fotos' })
+    )
+    const wrapper = await mountView()
+    const input = wrapper.find('input#ignore-folder')
+    await input.trigger('keyup.enter')
+    expect(wrapper.find('.set-remove-ignored').exists()).toBe(false)
+
+    await input.setValue('Fotos/Tapiz')
+    await input.trigger('keyup.enter')
+    await flush()
+    expect(wrapper.findAll('.set-remove-ignored')).toHaveLength(1)
+  })
+
+  it('removes an ignored folder and does not add it twice', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({
+        scanRoots: ['Fotos'],
+        ignoredFolders: ['Fotos/Tapiz', 'Fotos/WhatsApp'],
+        effectiveScanRoots: ['Fotos'],
+        effectiveScanRoot: 'Fotos'
+      })
+    )
+    const wrapper = await mountView()
+    await wrapper.find('input#ignore-folder').setValue('Fotos/Tapiz')
+    await wrapper.find('.set-add-ignored').trigger('click')
+    expect(wrapper.findAll('.set-remove-ignored')).toHaveLength(2)
+
+    await wrapper.find('.set-remove-ignored').trigger('click')
+    await wrapper.find('.set-primary').trigger('click')
+    await flush()
+    expect(state.saveSettings).toHaveBeenCalledWith({
+      scanRoots: ['Fotos'],
+      ignoredFolders: ['Fotos/WhatsApp']
+    })
+  })
+
+  it('does not save while an ignored folder has an error', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ scanRoots: ['Fotos'], effectiveScanRoots: ['Fotos'], effectiveScanRoot: 'Fotos' })
+    )
+    const wrapper = await mountView()
+    await wrapper.find('input#scan-root').setValue('Familia')
+    await wrapper.find('.set-add').trigger('click')
+    await wrapper.find('input#ignore-folder').setValue('Camera/Tapiz')
+    await wrapper.find('.set-add-ignored').trigger('click')
+    await flush()
+
+    await wrapper.find('.set-primary').trigger('click')
+    await flush()
+    expect(state.saveSettings).not.toHaveBeenCalled()
+  })
+
+  it('names the server folder when a clear is rejected with 400', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ ignoredFolders: ['Fotos/Tapiz'], defaultScanRoot: 'Fotos' })
+    )
+    state.saveSettings.mockRejectedValue(new ApiError('/api/settings -> 400', 400))
+    const wrapper = await mountView()
+    await wrapper.find('.set-remove-ignored').trigger('click')
+    await wrapper.find('.set-primary').trigger('click')
+    await flush()
+
+    expect(wrapper.text()).toContain('There is no folder called “Fotos” in any of your spaces.')
+  })
+
+  it('shows an error when the rescan request fails', async () => {
+    state.rescan.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = await mountView()
+    await wrapper.find('.set-rescan').trigger('click')
+    await flush()
+    expect(wrapper.text()).toContain('boom')
+  })
+
   it('offers a retry when the settings cannot be loaded, instead of a blank screen', async () => {
     state.fetchSettings.mockRejectedValueOnce(new Error('network down'))
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('network down')
 
-    state.fetchSettings.mockResolvedValue(settings({ scanRoot: 'Camera' }))
+    state.fetchSettings.mockResolvedValue(
+      settings({
+        scanRoots: ['Camera'],
+        effectiveScanRoots: ['Camera'],
+        effectiveScanRoot: 'Camera'
+      })
+    )
     await wrapper.find('.set-retry').trigger('click')
     await flush()
     expect(wrapper.find('input#scan-root').exists()).toBe(true)
@@ -229,20 +481,20 @@ describe('SettingsView', () => {
 // picked folder arrives. Reading it out of the dispatched modal rather than
 // stubbing the modal keeps the test tied to the contract the host actually
 // calls.
-const pickedFolderCallback = (): ((resources: { path?: string }[]) => void) => {
-  const [modal] = host.dispatchModal.mock.calls[0] as [
+const pickedFolderCallback = (call = 0): ((resources: { path?: string }[]) => void) => {
+  const [modal] = host.dispatchModal.mock.calls[call] as [
     { customComponentAttrs: () => { callbackFn: (resources: { path?: string }[]) => void } }
   ]
   return modal.customComponentAttrs().callbackFn
 }
 
-describe('SettingsView, choosing the folder instead of typing it', () => {
+describe('SettingsView, choosing folders instead of typing them', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     host.personalSpace = { id: 'space-1', name: 'Alice' }
     state.fetchSettings.mockResolvedValue(settings())
-    state.saveScanRoot.mockImplementation((root: string) =>
-      Promise.resolve(settings({ scanRoot: root, effectiveScanRoot: root === '' ? 'Fotos' : root }))
+    state.saveSettings.mockImplementation((update: PhotoSettingsUpdate) =>
+      Promise.resolve(savedSettings(update))
     )
   })
 
@@ -250,9 +502,6 @@ describe('SettingsView, choosing the folder instead of typing it', () => {
     const wrapper = await mountView()
     await wrapper.find('.set-browse').trigger('click')
 
-    // #198 said this needed a new backend endpoint listing folders over DAV.
-    // It does not: the host already ships the picker, and an endpoint of ours
-    // would have been a second way to read the same spaces.
     expect(host.dispatchModal).toHaveBeenCalledTimes(1)
     const [modal] = host.dispatchModal.mock.calls[0] as [
       { customComponent: { name: string }; customComponentAttrs: () => Record<string, unknown> }
@@ -271,18 +520,15 @@ describe('SettingsView, choosing the folder instead of typing it', () => {
     )
   })
 
-  it('fills the field with the folder relative to its space, not the path it was browsed at', async () => {
+  it('adds the picked folder relative to its space to the list, not to the field', async () => {
     const wrapper = await mountView()
     await wrapper.find('.set-browse').trigger('click')
 
     pickedFolderCallback()([{ path: '/Fotos/2026' }])
     await flush()
 
-    // The picker answers with a path anchored in the space it was browsed in,
-    // and this setting is the folder to look for INSIDE EACH space. Saving the
-    // anchored one would send a leading slash the server has to strip, and
-    // show the owner a folder name they did not recognise.
-    expect((wrapper.find('input#scan-root').element as HTMLInputElement).value).toBe('Fotos/2026')
+    expect(wrapper.findAll('.set-folder-path').map((n) => n.text())).toEqual(['Fotos/2026'])
+    expect((wrapper.find('input#scan-root').element as HTMLInputElement).value).toBe('')
   })
 
   it('keeps the whole space as the explicit “/” when the root is picked', async () => {
@@ -295,7 +541,7 @@ describe('SettingsView, choosing the folder instead of typing it', () => {
     // "" and "/" are NOT the same in this contract: "" means "use the folder
     // configured on the server" and "/" means "the whole space". Somebody who
     // walked to the root and pressed the button asked for the second one.
-    expect((wrapper.find('input#scan-root').element as HTMLInputElement).value).toBe('/')
+    expect(wrapper.findAll('.set-folder-path').map((n) => n.text())).toEqual(['/'])
   })
 
   it('does not save on its own: the picked folder still goes through Save', async () => {
@@ -307,25 +553,59 @@ describe('SettingsView, choosing the folder instead of typing it', () => {
     // Picking is not committing. The owner gets to look at it first, and the
     // folder takes the same route as a typed one - including the server's 400
     // when it does not exist, which is the only check that knows.
-    expect(state.saveScanRoot).not.toHaveBeenCalled()
+    expect(state.saveSettings).not.toHaveBeenCalled()
 
     await wrapper.find('.set-primary').trigger('click')
     await flush()
-    expect(state.saveScanRoot).toHaveBeenCalledWith('Camera')
+    expect(state.saveSettings).toHaveBeenCalledWith({
+      scanRoots: ['Camera'],
+      ignoredFolders: []
+    })
     expect(wrapper.text()).toContain('Saved. Scanning Camera from now on.')
   })
 
-  it('ignores a pick that brought nothing rather than clearing the field', async () => {
-    state.fetchSettings.mockResolvedValue(settings({ scanRoot: 'Camera' }))
+  it('ignores a pick that brought nothing rather than clearing anything', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({
+        scanRoots: ['Camera'],
+        effectiveScanRoots: ['Camera'],
+        effectiveScanRoot: 'Camera'
+      })
+    )
     const wrapper = await mountView()
     await wrapper.find('.set-browse').trigger('click')
 
     pickedFolderCallback()([])
     await flush()
 
-    // An empty answer would otherwise become "", which is a real value here:
-    // it would silently switch the owner back to the server's folder.
-    expect((wrapper.find('input#scan-root').element as HTMLInputElement).value).toBe('Camera')
+    expect(wrapper.findAll('.set-folder-path').map((n) => n.text())).toEqual(['Camera'])
+  })
+
+  it('opens a picker for an ignored folder and validates it against the roots', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ scanRoots: ['Fotos'], effectiveScanRoots: ['Fotos'], effectiveScanRoot: 'Fotos' })
+    )
+    const wrapper = await mountView()
+    await wrapper.find('.set-browse-ignored').trigger('click')
+
+    const [modal] = host.dispatchModal.mock.calls[0] as [
+      { title: string; customComponentAttrs: () => Record<string, unknown> }
+    ]
+    expect(modal.title).toBe('Choose a folder to ignore')
+
+    pickedFolderCallback()([{ path: '/Fotos/Tapiz' }])
+    await flush()
+    expect(wrapper.find('.set-remove-ignored').exists()).toBe(true)
+
+    // A folder outside the scanned roots is refused with the local message,
+    // not stored and not sent to the server.
+    await wrapper.find('.set-browse-ignored').trigger('click')
+    pickedFolderCallback(1)([{ path: '/Camera/Tapiz' }])
+    await flush()
+    expect(wrapper.text()).toContain(
+      'The ignored folder has to be inside one of the scanned folders.'
+    )
+    expect(wrapper.findAll('.set-remove-ignored')).toHaveLength(1)
   })
 
   it('offers no picker when the host has no personal space, instead of one that fails', async () => {
@@ -333,6 +613,7 @@ describe('SettingsView, choosing the folder instead of typing it', () => {
     const wrapper = await mountView()
 
     expect(wrapper.find('.set-browse').exists()).toBe(false)
+    expect(wrapper.find('.set-browse-ignored').exists()).toBe(false)
     // And the way that worked before this existed still works.
     expect(wrapper.find('input#scan-root').exists()).toBe(true)
   })
