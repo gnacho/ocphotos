@@ -400,8 +400,7 @@ export default defineComponent({
         // que está en inglés. 400 con el formato ya validado arriba solo puede
         // significar que la carpeta no existe.
         if (e instanceof ApiError && e.status === 400) {
-          const folder =
-            rootsDraft.value[0] ?? rootDraft.value.trim() ?? settings.value.defaultScanRoot
+          const folder = rootsDraft.value[0] || settings.value.defaultScanRoot
           saveError.value = interpolate(
             $gettext('There is no folder called “%{folder}” in any of your spaces.'),
             { folder }

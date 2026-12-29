@@ -341,6 +341,124 @@ describe('SettingsView', () => {
     expect(wrapper.text()).toContain('Last finished scan:')
   })
 
+  it('says the server folder and labels “/” when the deployment has none', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ defaultScanRoot: '', effectiveScanRoot: '', effectiveScanRoots: [''] })
+    )
+    const wrapper = await mountView()
+    expect(wrapper.text()).toContain('Scanning /, set on the server')
+    expect(wrapper.find('input#scan-root').attributes('placeholder')).toBe('Folder on the server')
+  })
+
+  it('shows a single saved folder and several saved folders in the status line', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({
+        scanRoots: ['Camera'],
+        effectiveScanRoots: ['Camera'],
+        effectiveScanRoot: 'Camera'
+      })
+    )
+    let wrapper = await mountView()
+    expect(wrapper.text()).toContain('Scanning Camera')
+
+    state.fetchSettings.mockResolvedValue(
+      settings({
+        scanRoots: ['Fotos', 'Familia'],
+        effectiveScanRoots: ['Fotos', 'Familia'],
+        effectiveScanRoot: 'Fotos'
+      })
+    )
+    wrapper = await mountView()
+    expect(wrapper.text()).toContain('Scanning Fotos, Familia')
+  })
+
+  it('adds a folder pressing Enter, and does nothing with the field empty', async () => {
+    const wrapper = await mountView()
+    const input = wrapper.find('input#scan-root')
+    await input.trigger('keyup.enter')
+    expect(wrapper.findAll('.set-folder-path')).toHaveLength(0)
+
+    await input.setValue('Camera')
+    await input.trigger('keyup.enter')
+    await flush()
+    expect(wrapper.findAll('.set-folder-path').map((n) => n.text())).toEqual(['Camera'])
+  })
+
+  it('adds an ignored folder pressing Enter, and ignores an empty one', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ scanRoots: ['Fotos'], effectiveScanRoots: ['Fotos'], effectiveScanRoot: 'Fotos' })
+    )
+    const wrapper = await mountView()
+    const input = wrapper.find('input#ignore-folder')
+    await input.trigger('keyup.enter')
+    expect(wrapper.find('.set-remove-ignored').exists()).toBe(false)
+
+    await input.setValue('Fotos/Tapiz')
+    await input.trigger('keyup.enter')
+    await flush()
+    expect(wrapper.findAll('.set-remove-ignored')).toHaveLength(1)
+  })
+
+  it('removes an ignored folder and does not add it twice', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({
+        scanRoots: ['Fotos'],
+        ignoredFolders: ['Fotos/Tapiz', 'Fotos/WhatsApp'],
+        effectiveScanRoots: ['Fotos'],
+        effectiveScanRoot: 'Fotos'
+      })
+    )
+    const wrapper = await mountView()
+    await wrapper.find('input#ignore-folder').setValue('Fotos/Tapiz')
+    await wrapper.find('.set-add-ignored').trigger('click')
+    expect(wrapper.findAll('.set-remove-ignored')).toHaveLength(2)
+
+    await wrapper.find('.set-remove-ignored').trigger('click')
+    await wrapper.find('.set-primary').trigger('click')
+    await flush()
+    expect(state.saveSettings).toHaveBeenCalledWith({
+      scanRoots: ['Fotos'],
+      ignoredFolders: ['Fotos/WhatsApp']
+    })
+  })
+
+  it('does not save while an ignored folder has an error', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ scanRoots: ['Fotos'], effectiveScanRoots: ['Fotos'], effectiveScanRoot: 'Fotos' })
+    )
+    const wrapper = await mountView()
+    await wrapper.find('input#scan-root').setValue('Familia')
+    await wrapper.find('.set-add').trigger('click')
+    await wrapper.find('input#ignore-folder').setValue('Camera/Tapiz')
+    await wrapper.find('.set-add-ignored').trigger('click')
+    await flush()
+
+    await wrapper.find('.set-primary').trigger('click')
+    await flush()
+    expect(state.saveSettings).not.toHaveBeenCalled()
+  })
+
+  it('names the server folder when a clear is rejected with 400', async () => {
+    state.fetchSettings.mockResolvedValue(
+      settings({ ignoredFolders: ['Fotos/Tapiz'], defaultScanRoot: 'Fotos' })
+    )
+    state.saveSettings.mockRejectedValue(new ApiError('/api/settings -> 400', 400))
+    const wrapper = await mountView()
+    await wrapper.find('.set-remove-ignored').trigger('click')
+    await wrapper.find('.set-primary').trigger('click')
+    await flush()
+
+    expect(wrapper.text()).toContain('There is no folder called “Fotos” in any of your spaces.')
+  })
+
+  it('shows an error when the rescan request fails', async () => {
+    state.rescan.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = await mountView()
+    await wrapper.find('.set-rescan').trigger('click')
+    await flush()
+    expect(wrapper.text()).toContain('boom')
+  })
+
   it('offers a retry when the settings cannot be loaded, instead of a blank screen', async () => {
     state.fetchSettings.mockRejectedValueOnce(new Error('network down'))
     const wrapper = await mountView()
