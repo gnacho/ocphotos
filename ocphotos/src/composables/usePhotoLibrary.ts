@@ -268,17 +268,68 @@ export function releaseBlobCaches(): void {
  * ocapps se actualizan por separado, así que la extensión nueva se puede
  * encontrar un backend que todavía no publica un endpoint.
  */
-/** Ajustes propios del usuario (GET/PUT /api/settings, issue ocapps#37). */
+/** Ajustes propios del usuario (GET/PUT /api/settings, issues ocapps#37 y #187). */
 export interface PhotoSettings {
-  /** Lo que el usuario eligió. Vacío = no ha elegido y hereda el del servidor. */
+  /** Lo que el usuario eligió (forma antigua, una sola carpeta). */
   scanRoot: string
+  /** Carpetas elegidas (#187). Vacía = hereda la del servidor. */
+  scanRoots: string[]
   /** El del despliegue, para poder etiquetar el campo vacío con la verdad. */
   defaultScanRoot: string
-  /** El que el próximo escaneo recorrerá de verdad. */
+  /** El que el próximo escaneo recorrerá de verdad (primera de la lista). */
   effectiveScanRoot: string
+  /** Todos los que el próximo escaneo recorrerá de verdad. */
+  effectiveScanRoots: string[]
+  /** Subcarpetas bajo las elegidas que el escaneo no recorre. */
+  ignoredFolders: string[]
   /** Segundos; null mientras no haya terminado ningún escaneo. */
   lastScanAt: number | null
 }
+
+/** Cuerpo de PUT /api/settings: un campo ausente no se toca, uno vacío se limpia. */
+export interface PhotoSettingsUpdate {
+  scanRoot?: string
+  scanRoots?: string[]
+  ignoredFolders?: string[]
+}
+
+/**
+ * Normaliza la respuesta del backend. Las listas nuevas se rellenan a partir
+ * de lo antiguo cuando el backend todavía no las manda: una pestaña nueva
+ * contra un backend viejo se queda sin el selector, no con "undefined".
+ */
+const toPhotoSettings = (json: Partial<PhotoSettings>): PhotoSettings => {
+  const effectiveScanRoot = json.effectiveScanRoot ?? json.defaultScanRoot ?? ''
+  const effectiveScanRoots = Array.isArray(json.effectiveScanRoots)
+    ? json.effectiveScanRoots
+    : effectiveScanRoot === ''
+      ? []
+      : [effectiveScanRoot]
+  return {
+    scanRoot: json.scanRoot ?? '',
+    scanRoots: Array.isArray(json.scanRoots) ? json.scanRoots : [],
+    defaultScanRoot: json.defaultScanRoot ?? '',
+    effectiveScanRoot,
+    effectiveScanRoots,
+    ignoredFolders: Array.isArray(json.ignoredFolders) ? json.ignoredFolders : [],
+    lastScanAt: json.lastScanAt ?? null
+  }
+}
+
+/**
+ * Una carpeta ignorada tiene que estar DENTRO de alguna de las escaneadas, que
+ * es la misma regla que aplica el backend (store.FolderUnderAnyRoot). Se
+ * comprueba aquí para decirlo en castellano sin un viaje al servidor.
+ */
+export const folderUnderAnyRoot = (folder: string, roots: string[]): boolean =>
+  roots.some((root) => {
+    if (root === '' || root === '/') return folder !== '' && folder !== '/'
+    return folder !== root && folder.startsWith(root + '/')
+  })
+
+/** Una carpeta ignorada no puede ser "" ni "/": no se ignora el espacio entero. */
+export const invalidIgnoredFolderFormat = (folder: string): boolean =>
+  folder.trim() === '' || folder.replace(/\//g, '') === '' || invalidScanRootFormat(folder)
 
 /**
  * Formato inválido de carpeta, comprobado AQUÍ y no solo en el servidor.
@@ -415,37 +466,29 @@ export function usePhotoLibrary() {
     await loadPage(true)
   }
 
-  // --- Ajustes del usuario (ocapps#37) ---
+  // --- Ajustes del usuario (ocapps#37, ocapps#187) ---
   const fetchSettings = async (): Promise<PhotoSettings> => {
     const res = await api('/api/settings')
-    const json = (await res.json()) as Partial<PhotoSettings>
-    return {
-      scanRoot: json.scanRoot ?? '',
-      defaultScanRoot: json.defaultScanRoot ?? '',
-      effectiveScanRoot: json.effectiveScanRoot ?? json.defaultScanRoot ?? '',
-      lastScanAt: json.lastScanAt ?? null
-    }
+    return toPhotoSettings((await res.json()) as Partial<PhotoSettings>)
   }
 
   /**
-   * Guarda la carpeta raíz. Una cadena vacía la borra y devuelve al usuario a
-   * la del servidor, que es una intención distinta de no tocarla: por eso el
-   * campo se envía SIEMPRE, y nunca se omite del cuerpo.
+   * Guarda lo que venga en `update`. Un campo ausente se deja como estaba y
+   * uno vacío se limpia: la lista vacía devuelve al usuario a la carpeta del
+   * servidor, que es una intención distinta de no tocarla, por eso se envía
+   * SIEMPRE el campo que se cambia y nunca se omite del cuerpo.
    */
-  const saveScanRoot = async (root: string): Promise<PhotoSettings> => {
+  const saveSettings = async (update: PhotoSettingsUpdate): Promise<PhotoSettings> => {
     const res = await api('/api/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scanRoot: root })
+      body: JSON.stringify(update)
     })
-    const json = (await res.json()) as Partial<PhotoSettings>
-    return {
-      scanRoot: json.scanRoot ?? '',
-      defaultScanRoot: json.defaultScanRoot ?? '',
-      effectiveScanRoot: json.effectiveScanRoot ?? json.defaultScanRoot ?? '',
-      lastScanAt: json.lastScanAt ?? null
-    }
+    return toPhotoSettings((await res.json()) as Partial<PhotoSettings>)
   }
+
+  /** Forma antigua (una sola carpeta): se mantiene para no romper llamadas. */
+  const saveScanRoot = (root: string): Promise<PhotoSettings> => saveSettings({ scanRoot: root })
 
   /** Rewind: salta a una fecha (segundos) y recarga el timeline desde ahí. */
   const jumpTo = async (ts: number | null) => {
@@ -977,6 +1020,7 @@ export function usePhotoLibrary() {
     removeTag,
     fetchFolder,
     fetchSettings,
+    saveSettings,
     saveScanRoot,
     setArchived,
     fetchArchived,

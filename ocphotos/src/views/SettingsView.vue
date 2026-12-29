@@ -12,15 +12,29 @@
 
     <div v-else class="set-body">
       <section class="set-card">
-        <h2 v-text="$gettext('Photos folder')" />
+        <h2 v-text="$gettext('Scan folders')" />
         <p
           class="set-help"
           v-text="
             $gettext(
-              'The folder the scan looks into, inside each of your spaces. Leave it empty to use the one configured on the server.'
+              'The folders the scan looks into, inside each of your spaces. Leave the list empty to use the one configured on the server.'
             )
           "
         />
+
+        <ul v-if="rootsDraft.length" class="set-folders">
+          <li v-for="root in rootsDraft" :key="root" class="set-folder">
+            <span class="set-folder-path" v-text="root" />
+            <button
+              class="set-secondary set-remove"
+              type="button"
+              :disabled="saving"
+              :aria-label="interpolate($gettext('Remove %{folder}'), { folder: root })"
+              @click="removeRoot(root)"
+              v-text="$gettext('Remove')"
+            />
+          </li>
+        </ul>
 
         <label class="set-label" for="scan-root" v-text="$gettext('Folder')" />
         <!-- El campo de texto se queda: escribir "Fotos" es más rápido que
@@ -29,22 +43,29 @@
         <div class="set-row">
           <input
             id="scan-root"
-            v-model="draft"
+            v-model="rootDraft"
             class="set-input"
             type="text"
             autocomplete="off"
             spellcheck="false"
             :placeholder="defaultPlaceholder"
-            :aria-invalid="formatProblem ? 'true' : 'false'"
-            :aria-describedby="formatProblem ? 'scan-root-problem' : 'scan-root-effective'"
-            @keyup.enter="save"
+            :aria-invalid="rootProblem ? 'true' : 'false'"
+            :aria-describedby="rootProblem ? 'scan-root-problem' : 'scan-root-effective'"
+            @keyup.enter="addRoot"
+          />
+          <button
+            class="set-secondary set-add"
+            type="button"
+            :disabled="saving || rootDraft.trim() === ''"
+            @click="addRoot"
+            v-text="$gettext('Add')"
           />
           <button
             v-if="canBrowse"
             class="set-secondary set-browse"
             type="button"
             :disabled="saving"
-            @click="browse"
+            @click="browseRoot"
             v-text="$gettext('Browse…')"
           />
         </div>
@@ -53,22 +74,69 @@
              un viaje al servidor para saberse mal, y el 400 del backend llega
              en inglés. El servidor lo rechaza igual, esto es comodidad. -->
         <p
-          v-if="formatProblem"
+          v-if="rootProblem"
           id="scan-root-problem"
           class="set-problem"
           role="alert"
-          v-text="
-            $gettext(
-              'Use a folder name such as “Fotos” or “Fotos/2026”. Going up with “..” is not allowed.'
-            )
-          "
+          v-text="formatMessage"
         />
         <p v-else id="scan-root-effective" class="set-effective" v-text="effectiveLabel" />
+
+        <h3 class="set-subtitle" v-text="$gettext('Ignored folders')" />
+        <p
+          class="set-help"
+          v-text="$gettext('Subfolders inside the scanned folders that are left out of the scan.')"
+        />
+
+        <ul v-if="ignoredDraft.length" class="set-folders">
+          <li v-for="folder in ignoredDraft" :key="folder" class="set-folder">
+            <span class="set-folder-path" v-text="folder" />
+            <button
+              class="set-secondary set-remove set-remove-ignored"
+              type="button"
+              :disabled="saving"
+              :aria-label="interpolate($gettext('Remove %{folder}'), { folder })"
+              @click="removeIgnored(folder)"
+              v-text="$gettext('Remove')"
+            />
+          </li>
+        </ul>
+
+        <label class="set-label" for="ignore-folder" v-text="$gettext('Folder to ignore')" />
+        <div class="set-row">
+          <input
+            id="ignore-folder"
+            v-model="ignoredInput"
+            class="set-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Fotos/Tapiz"
+            :aria-invalid="ignoredError ? 'true' : 'false'"
+            @keyup.enter="addIgnored"
+          />
+          <button
+            class="set-secondary set-add-ignored"
+            type="button"
+            :disabled="saving || ignoredInput.trim() === ''"
+            @click="addIgnored"
+            v-text="$gettext('Add')"
+          />
+          <button
+            v-if="canBrowse"
+            class="set-secondary set-browse-ignored"
+            type="button"
+            :disabled="saving"
+            @click="browseIgnored"
+            v-text="$gettext('Browse…')"
+          />
+        </div>
+        <p v-if="ignoredError" class="set-problem" role="alert" v-text="ignoredError" />
 
         <div class="set-actions">
           <button
             class="set-primary"
-            :disabled="saving || formatProblem || !changed"
+            :disabled="saving || !changed"
             @click="save"
             v-text="saving ? $gettext('Saving…') : $gettext('Save')"
           />
@@ -77,7 +145,7 @@
                (#198) y los tests que buscaban "el secundario" pasaron a
                encontrar el de examinar. -->
           <button
-            v-if="settings.scanRoot !== ''"
+            v-if="hasOwnSettings"
             class="set-secondary set-clear"
             :disabled="saving"
             @click="useServerDefault"
@@ -122,6 +190,8 @@ import {
   usePhotoLibrary,
   errorMessage,
   invalidScanRootFormat,
+  invalidIgnoredFolderFormat,
+  folderUnderAnyRoot,
   ApiError,
   PhotoSettings
 } from '../composables/usePhotoLibrary'
@@ -144,16 +214,22 @@ export const scanRootFromPickedPath = (path: string): string => {
 
 const EMPTY: PhotoSettings = {
   scanRoot: '',
+  scanRoots: [],
   defaultScanRoot: '',
   effectiveScanRoot: '',
+  effectiveScanRoots: [],
+  ignoredFolders: [],
   lastScanAt: null
 }
+
+const sameList = (a: string[], b: string[]): boolean =>
+  a.length === b.length && a.every((value, index) => value === b[index])
 
 export default defineComponent({
   name: 'SettingsView',
   setup() {
     const { $gettext, interpolate, current } = useGettext()
-    const { fetchSettings, saveScanRoot, rescan } = usePhotoLibrary()
+    const { fetchSettings, saveSettings, rescan } = usePhotoLibrary()
     const { dispatchModal } = useModals()
     const spacesStore = useSpacesStore()
 
@@ -164,14 +240,26 @@ export default defineComponent({
     const saved = ref(false)
     const rescanning = ref(false)
     const settings = ref<PhotoSettings>({ ...EMPTY })
-    const draft = ref('')
+    const rootDraft = ref('')
+    const ignoredInput = ref('')
+    const rootsDraft = ref<string[]>([])
+    const ignoredDraft = ref<string[]>([])
+    const ignoredError = ref<string | null>(null)
+
+    const syncDrafts = () => {
+      rootDraft.value = ''
+      ignoredInput.value = ''
+      rootsDraft.value = [...settings.value.scanRoots]
+      ignoredDraft.value = [...settings.value.ignoredFolders]
+      ignoredError.value = null
+    }
 
     const load = async () => {
       loading.value = true
       loadError.value = null
       try {
         settings.value = await fetchSettings()
-        draft.value = settings.value.scanRoot
+        syncDrafts()
       } catch (e) {
         loadError.value = errorMessage(e)
       } finally {
@@ -179,8 +267,23 @@ export default defineComponent({
       }
     }
 
-    const formatProblem = computed(() => invalidScanRootFormat(draft.value))
-    const changed = computed(() => draft.value.trim() !== settings.value.scanRoot)
+    const rootProblem = computed(() => invalidScanRootFormat(rootDraft.value))
+    const formatMessage = computed(() =>
+      $gettext(
+        'Use a folder name such as “Fotos” or “Fotos/2026”. Going up with “..” is not allowed.'
+      )
+    )
+    const changed = computed(
+      () =>
+        !sameList(rootsDraft.value, settings.value.scanRoots) ||
+        !sameList(ignoredDraft.value, settings.value.ignoredFolders)
+    )
+    const hasOwnSettings = computed(
+      () =>
+        settings.value.scanRoots.length > 0 ||
+        settings.value.scanRoot !== '' ||
+        settings.value.ignoredFolders.length > 0
+    )
 
     const defaultPlaceholder = computed(() =>
       settings.value.defaultScanRoot === ''
@@ -188,22 +291,41 @@ export default defineComponent({
         : settings.value.defaultScanRoot
     )
 
+    // Lo que se recorre son las raíces guardadas; mientras se edita, las
+    // ignoradas se validan contra las que quedarían si se guardara ya.
+    const effectiveDraftRoots = computed(() =>
+      rootsDraft.value.length > 0 ? rootsDraft.value : settings.value.effectiveScanRoots
+    )
+
     const effectiveLabel = computed(() => {
-      if (settings.value.scanRoot !== '') {
-        return interpolate($gettext('Scanning %{folder}'), { folder: settings.value.scanRoot })
+      if (settings.value.scanRoots.length > 1) {
+        return interpolate($gettext('Scanning %{folders}'), {
+          folders: settings.value.scanRoots.join(', ')
+        })
+      }
+      if (settings.value.scanRoots.length === 1) {
+        return interpolate($gettext('Scanning %{folder}'), {
+          folder: settings.value.scanRoots[0]
+        })
       }
       return interpolate($gettext('Scanning %{folder}, set on the server'), {
         folder: settings.value.effectiveScanRoot || '/'
       })
     })
 
-    const savedLabel = computed(() =>
-      settings.value.scanRoot === ''
-        ? $gettext('Saved. Now using the folder configured on the server.')
-        : interpolate($gettext('Saved. Scanning %{folder} from now on.'), {
-            folder: settings.value.scanRoot
-          })
-    )
+    const savedLabel = computed(() => {
+      if (settings.value.scanRoots.length > 1) {
+        return interpolate($gettext('Saved. Scanning %{folders} from now on.'), {
+          folders: settings.value.scanRoots.join(', ')
+        })
+      }
+      if (settings.value.scanRoots.length === 1) {
+        return interpolate($gettext('Saved. Scanning %{folder} from now on.'), {
+          folder: settings.value.scanRoots[0]
+        })
+      }
+      return $gettext('Saved. Now using the folder configured on the server.')
+    })
 
     const lastScanLabel = computed(() => {
       if (settings.value.lastScanAt === null) {
@@ -213,22 +335,76 @@ export default defineComponent({
       return interpolate($gettext('Last finished scan: %{when}'), { when })
     })
 
-    const apply = async (root: string) => {
+    const addRootPath = (raw: string) => {
+      const clean = raw.trim().replace(/^\/+|\/+$/g, '') || '/'
+      if (!rootsDraft.value.includes(clean)) rootsDraft.value.push(clean)
+      saved.value = false
+    }
+
+    const addRoot = () => {
+      if (rootProblem.value) return
+      const clean = rootDraft.value.trim()
+      if (clean === '') return
+      addRootPath(clean)
+      rootDraft.value = ''
+    }
+
+    const removeRoot = (root: string) => {
+      rootsDraft.value = rootsDraft.value.filter((value) => value !== root)
+      // Una raíz quitada puede dejar ignoradas fuera de las escaneadas.
+      ignoredError.value = null
+      saved.value = false
+    }
+
+    const addIgnoredPath = (raw: string) => {
+      const clean = raw.trim().replace(/^\/+|\/+$/g, '')
+      ignoredError.value = null
+      if (invalidIgnoredFolderFormat(clean)) {
+        ignoredError.value = $gettext(
+          'Use a folder name such as “Fotos” or “Fotos/2026”. Going up with “..” is not allowed.'
+        )
+        return
+      }
+      if (!folderUnderAnyRoot(clean, effectiveDraftRoots.value)) {
+        ignoredError.value = $gettext(
+          'The ignored folder has to be inside one of the scanned folders.'
+        )
+        return
+      }
+      if (!ignoredDraft.value.includes(clean)) ignoredDraft.value.push(clean)
+      ignoredInput.value = ''
+      saved.value = false
+    }
+
+    const addIgnored = () => {
+      if (ignoredInput.value.trim() === '') return
+      addIgnoredPath(ignoredInput.value)
+    }
+
+    const removeIgnored = (folder: string) => {
+      ignoredDraft.value = ignoredDraft.value.filter((value) => value !== folder)
+      ignoredError.value = null
+      saved.value = false
+    }
+
+    const apply = async (update: { scanRoots?: string[]; ignoredFolders?: string[] }) => {
       saving.value = true
       saveError.value = null
       saved.value = false
       try {
-        settings.value = await saveScanRoot(root)
-        draft.value = settings.value.scanRoot
+        settings.value = await saveSettings(update)
+        syncDrafts()
         saved.value = true
       } catch (e) {
         // Traducido por código de estado, no copiando el texto del servidor,
         // que está en inglés. 400 con el formato ya validado arriba solo puede
         // significar que la carpeta no existe.
         if (e instanceof ApiError && e.status === 400) {
+          const folder =
+            rootsDraft.value[0] ?? rootDraft.value.trim() ?? settings.value.defaultScanRoot
           saveError.value = interpolate(
             $gettext('There is no folder called “%{folder}” in any of your spaces.'),
-            { folder: root.trim() }
+            { folder }
           )
         } else if (e instanceof ApiError && e.status === 503) {
           saveError.value = $gettext('The folder could not be checked right now. Try again.')
@@ -241,12 +417,16 @@ export default defineComponent({
     }
 
     const save = async () => {
-      if (formatProblem.value || saving.value) return
-      await apply(draft.value.trim())
+      if (saving.value) return
+      if (ignoredError.value) return
+      await apply({
+        scanRoots: [...rootsDraft.value],
+        ignoredFolders: [...ignoredDraft.value]
+      })
     }
 
     const useServerDefault = async () => {
-      await apply('')
+      await apply({ scanRoots: [], ignoredFolders: [] })
     }
 
     // El selector arranca en el espacio personal porque es donde está la
@@ -256,14 +436,14 @@ export default defineComponent({
     // de aparecer y fallar al pulsarlo.
     const canBrowse = computed(() => spacesStore.personalSpace !== undefined)
 
-    const browse = () => {
+    const openPicker = (title: string, onPicked: (path: string) => void) => {
       const space = spacesStore.personalSpace
       if (space === undefined) return
       const { params, query } = createFileRouteOptions(space, { path: '/' })
 
       dispatchModal({
         elementClass: 'location-picker-modal',
-        title: $gettext('Choose the photos folder'),
+        title,
         customComponent: markRaw(LocationPickerModal),
         hideActions: true,
         customComponentAttrs: () => ({
@@ -272,16 +452,20 @@ export default defineComponent({
           callbackFn: (resources: Resource[]) => {
             const picked = resources?.[0]
             if (picked === undefined) return
-            // Rellena el campo en vez de guardar: la carpeta elegida sigue
-            // pasando por el mismo botón de guardar y el mismo 400 del
-            // servidor que una escrita a mano, que es la única comprobación
-            // que sabe si existe en tus espacios.
-            draft.value = scanRootFromPickedPath(picked.path ?? '')
+            // Rellena la lista en vez de guardar: lo elegido sigue pasando por
+            // el botón de guardar y el mismo 400 del servidor que una escrita
+            // a mano, que es la única comprobación que sabe si existe.
+            onPicked(scanRootFromPickedPath(picked.path ?? ''))
           }
         }),
         focusTrapInitial: false
       })
     }
+
+    const browseRoot = () => openPicker($gettext('Choose the photos folder'), addRootPath)
+
+    const browseIgnored = () =>
+      openPicker($gettext('Choose a folder to ignore'), (path) => addIgnoredPath(path))
 
     const rescanNow = async () => {
       rescanning.value = true
@@ -308,18 +492,30 @@ export default defineComponent({
       savedLabel,
       rescanning,
       settings,
-      draft,
-      formatProblem,
+      rootDraft,
+      ignoredInput,
+      rootsDraft,
+      ignoredDraft,
+      ignoredError,
+      rootProblem,
+      formatMessage,
       changed,
+      hasOwnSettings,
       defaultPlaceholder,
       effectiveLabel,
       lastScanLabel,
       load,
+      addRoot,
+      removeRoot,
+      addIgnored,
+      removeIgnored,
       save,
       useServerDefault,
       rescanNow,
       canBrowse,
-      browse
+      browseRoot,
+      browseIgnored,
+      interpolate
     }
   }
 })
@@ -368,6 +564,10 @@ export default defineComponent({
   margin: 0 0 4px;
   font-size: 1rem;
 }
+.set-subtitle {
+  margin: 16px 0 4px;
+  font-size: 0.95rem;
+}
 .set-help {
   margin: 0 0 12px;
   color: var(--oc-role-on-surface-variant, #57606a);
@@ -389,16 +589,39 @@ export default defineComponent({
 .set-input[aria-invalid='true'] {
   border-color: var(--oc-role-error, #b42318);
 }
-/* El campo manda y el botón ocupa lo suyo: en un móvil el nombre de la
+/* El campo manda y los botones ocupan lo suyo: en un móvil el nombre de la
    carpeta sigue siendo lo que hay que poder leer. */
 .set-row {
   display: flex;
   gap: 8px;
   align-items: center;
 }
-.set-browse {
+.set-browse,
+.set-add,
+.set-remove {
   flex: 0 0 auto;
   white-space: nowrap;
+}
+.set-folders {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.set-folder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--oc-role-outline-variant, #d0d7de);
+  border-radius: 6px;
+  background: var(--oc-role-surface, #fff);
+}
+.set-folder-path {
+  overflow-wrap: anywhere;
 }
 .set-effective,
 .set-problem,
