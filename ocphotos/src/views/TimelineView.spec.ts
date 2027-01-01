@@ -295,8 +295,9 @@ describe('TimelineView', () => {
   })
 
   it('lists the on-this-day strip from the highlights, one card per year', async () => {
-    const older = photo({ id: 7, takenAt: Date.UTC(2020, 4, 17) / 1000 })
-    const newer = photo({ id: 8, takenAt: Date.UTC(2022, 4, 17) / 1000 })
+    const now = new Date().getFullYear()
+    const older = photo({ id: 7, takenAt: Date.UTC(now - 6, 4, 17) / 1000 })
+    const newer = photo({ id: 8, takenAt: Date.UTC(now - 4, 4, 17) / 1000 })
     const lib = makeLib({ photos: [older], highlights: [older, newer] })
     const wrapper = mountView(lib)
     await flush()
