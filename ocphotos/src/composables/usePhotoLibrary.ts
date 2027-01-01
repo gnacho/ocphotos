@@ -184,6 +184,8 @@ const MAX_PARALLEL_THUMBS = 6
 const previewBytes = new Map<string, number>()
 let previewTotal = 0
 const originalOrder: string[] = []
+// Número de la última carga del timeline: solo esa puede tocar el estado.
+let loadSeq = 0
 // Deduplicación de peticiones de miniatura: es de módulo porque el cache también
 // lo es, y dos vistas montadas a la vez pedían la misma clave por separado.
 const inFlight = new Map<string, Promise<string>>()
@@ -421,7 +423,10 @@ export function usePhotoLibrary() {
   }
 
   const loadPage = async (reset = false) => {
-    if (state.loading.value) return
+    if (!reset && state.loading.value) return
+    // Empezar de nuevo no espera a la carga en curso: era de otro espacio o de
+    // otra fecha, y su respuesta se descarta al llegar.
+    const seq = ++loadSeq
     state.loading.value = true
     state.error.value = null
     try {
@@ -438,13 +443,14 @@ export function usePhotoLibrary() {
       }
       const res = await api(`/api/assets?${q.toString()}`)
       const json = (await res.json()) as { assets?: ApiAsset[] }
+      if (seq !== loadSeq) return
       const list = (json.assets ?? []).map(toPhoto)
       state.photos.value = reset ? list : [...state.photos.value, ...list]
       state.exhausted.value = list.length < PAGE_SIZE
     } catch (e: any) {
-      state.error.value = errorMessage(e)
+      if (seq === loadSeq) state.error.value = errorMessage(e)
     } finally {
-      state.loading.value = false
+      if (seq === loadSeq) state.loading.value = false
     }
   }
 
@@ -599,6 +605,8 @@ export function usePhotoLibrary() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ archived })
     })
+    // El aviso de este cambio llega marcado como propio y no recarga nada.
+    if (archived) state.photos.value = state.photos.value.filter((p) => p.id !== id)
   }
 
   const fetchArchived = async (): Promise<Photo[]> => {

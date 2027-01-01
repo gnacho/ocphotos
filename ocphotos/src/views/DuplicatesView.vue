@@ -20,7 +20,7 @@
     />
 
     <div v-else class="dup-scroll">
-      <section v-for="(group, gi) in groups" :key="groupKey(group)" class="dup-group">
+      <section v-for="group in groups" :key="groupKey(group)" class="dup-group">
         <div class="dup-grid">
           <div v-for="p in group" :key="p.id" class="dup-cell">
             <button class="dup-photo" @click="openViewer(group, p)">
@@ -30,7 +30,7 @@
               class="dup-arch"
               :title="$gettext('Archive')"
               :aria-label="$gettext('Archive')"
-              @click="archive(p, gi)"
+              @click="archive(p)"
             >
               ⌦
             </button>
@@ -95,7 +95,7 @@ export default defineComponent({
     // siguiente reutilizara su <section> en vez de desmontarla (issue #183).
     const groupKey = (group: Photo[]) => group.map((p) => p.id).join('-')
 
-    const archive = async (p: Photo, gi: number) => {
+    const archive = async (p: Photo) => {
       error.value = null
       try {
         await setArchived(p.id, true)
@@ -103,11 +103,11 @@ export default defineComponent({
         error.value = errorMessage(e)
         return
       }
-      const group = groups.value[gi].filter((x) => x.id !== p.id)
-      groups.value =
-        group.length > 1
-          ? groups.value.map((g, i) => (i === gi ? group : g))
-          : groups.value.filter((_, i) => i !== gi)
+      // Por id y no por posición: mientras se archivaba, otro grupo pudo salir
+      // de la lista y mover los demás.
+      groups.value = groups.value
+        .map((g) => (g.some((x) => x.id === p.id) ? g.filter((x) => x.id !== p.id) : g))
+        .filter((g) => g.length > 1)
     }
 
     const openViewer = (list: Photo[], p: Photo) => {
