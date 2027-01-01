@@ -12,7 +12,7 @@ interface MarkerStub {
   tooltip?: string
   click?: () => void
   on(_event: string, cb: () => void): MarkerStub
-  bindTooltip(text: string): MarkerStub
+  bindTooltip(content: HTMLElement): MarkerStub
 }
 
 const L = vi.hoisted(() => {
@@ -23,16 +23,16 @@ const L = vi.hoisted(() => {
     layerClears: 0,
   }
 
-  function marker(latlng: number[], opts: { icon: { html: string } }): MarkerStub {
+  function marker(latlng: number[], opts: { icon: { html: HTMLElement } }): MarkerStub {
     const m: MarkerStub = {
       latlng,
-      iconHtml: opts.icon.html,
+      iconHtml: opts.icon.html.outerHTML,
       on(_event, cb) {
         m.click = cb
         return m
       },
-      bindTooltip(text) {
-        m.tooltip = text
+      bindTooltip(content) {
+        m.tooltip = content.textContent ?? ''
         return m
       },
     }
@@ -77,7 +77,7 @@ const L = vi.hoisted(() => {
       return group
     },
     marker,
-    divIcon(opts: { html: string }) {
+    divIcon(opts: { html: HTMLElement }) {
       return opts
     },
     latLngBounds(bounds: number[][]) {
