@@ -8,7 +8,6 @@ overrides:
   axios: ^1.20.0
   adm-zip: ^0.6.1
   brace-expansion: ^5.0.12
-  cron-parser@<5.10.1: ^5.10.1
   minimatch@<11.0.25: ^11.0.25
   glob@<15.0.14: ^15.0.14
   cross-spawn@<7.1.1: ^7.1.1
@@ -1215,9 +1214,10 @@ packages:
   config-chain@1.1.13:
     resolution: {integrity: sha512-qj+f8APARXHrM0hraqXYb2/bOVSV4PvJQlNZ/DVj0QrmNM2q2euizkeuVckQ57J+W0mRH6Hvi+k50M4Jul2VRQ==}
 
-  cron-parser@5.12.1:
-    resolution: {integrity: sha512-MH7hI3BrNqNzFvJy6czIYLVqQPkmFRDzXPf3Y0czmx8+KBaW3P0+TshOYsDixyL8eQbxmekH19cPDUCDXMeJ8w==}
-    engines: {node: '>=18'}
+  cron-parser@4.9.0:
+    resolution: {integrity: sha512-p0SaNjrHOnQeR8/VnfGbmg9te2kfyYSQ7Sc/j/6DtPL3JQvKxmjO9TSjNFpujqV3vEYYBvNNvXSxzyksBWAx1Q==}
+    engines: {node: '>=12.0.0'}
+    deprecated: v4 is no longer maintained, upgrade to v5
 
   cropperjs@2.3.1:
     resolution: {integrity: sha512-bgy+iHRFjsBxBCriXkTuFuHRJGSGZISuqDGhDQG7gLK0F7qOzhH06bdXzGf4b0bZSQ+mApakybiW9xvKnS9dbg==}
@@ -3842,7 +3842,7 @@ snapshots:
       ini: 1.3.8
       proto-list: 1.2.4
 
-  cron-parser@5.12.1:
+  cron-parser@4.9.0:
     dependencies:
       luxon: 3.7.2
 
@@ -4452,7 +4452,7 @@ snapshots:
 
   node-schedule@2.1.1:
     dependencies:
-      cron-parser: 5.12.1
+      cron-parser: 4.9.0
       long-timeout: 0.1.1
       sorted-array-functions: 1.3.0
 
