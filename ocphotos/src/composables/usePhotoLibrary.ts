@@ -601,10 +601,27 @@ export function usePhotoLibrary() {
     })
   }
 
+  /** Todas las fotos de un filtro, aunque no quepan en una respuesta. */
+  const fetchAll = async (filter: 'archived' | 'favorites'): Promise<Photo[]> => {
+    const limit = 2000
+    const all: Photo[] = []
+    for (;;) {
+      const q = new URLSearchParams({ [filter]: '1', limit: String(limit) })
+      const last = all[all.length - 1]
+      if (last) {
+        q.set('before_taken', String(last.takenAt))
+        q.set('before_id', String(last.id))
+      }
+      const res = await api(`/api/assets?${q.toString()}`)
+      const json = (await res.json()) as { assets?: ApiAsset[] }
+      const page = (json.assets ?? []).map(toPhoto)
+      all.push(...page)
+      if (page.length < limit) return all
+    }
+  }
+
   const fetchArchived = async (): Promise<Photo[]> => {
-    const res = await api('/api/assets?archived=1&limit=2000')
-    const json = (await res.json()) as { assets?: ApiAsset[] }
-    return (json.assets ?? []).map(toPhoto)
+    return fetchAll('archived')
   }
 
   const fetchDuplicates = async (): Promise<{ groups: Photo[][]; pending: number }> => {
@@ -942,9 +959,7 @@ export function usePhotoLibrary() {
   }
 
   const fetchFavorites = async (): Promise<Photo[]> => {
-    const res = await api('/api/assets?favorites=1&limit=2000')
-    const json = (await res.json()) as { assets?: ApiAsset[] }
-    return (json.assets ?? []).map(toPhoto)
+    return fetchAll('favorites')
   }
 
   /**

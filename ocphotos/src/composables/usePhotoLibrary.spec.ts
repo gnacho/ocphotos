@@ -46,6 +46,25 @@ describe('usePhotoLibrary', () => {
     return mod.usePhotoLibrary()
   }
 
+  it.each([
+    ['favorites', 'fetchFavorites'],
+    ['archived', 'fetchArchived']
+  ] as const)('loads all the %s when they do not fit in one answer', async (filter, method) => {
+    const all = Array.from({ length: 2001 }, (_, i) => asset({ id: 3000 - i }))
+    fetchMock.mockImplementation((url: string) => {
+      const q = new URL(url, 'https://cloud.test').searchParams
+      const rest = all.filter((a) => !q.has('before_id') || a.id < Number(q.get('before_id')))
+      return Promise.resolve(
+        response({ assets: q.get(filter) === '1' ? rest.slice(0, Number(q.get('limit'))) : [] })
+      )
+    })
+    const lib = await load()
+
+    const photos = await lib[method]()
+
+    expect(photos.map((p) => p.id)).toEqual(all.map((a) => a.id))
+  })
+
   it('maps API assets to photos and flags videos', async () => {
     fetchMock.mockResolvedValue(
       response({ assets: [asset({ mediaType: 'video', archived: true })] })
