@@ -5,6 +5,21 @@ import { useStore } from '@/hooks/useStore'
 import { loadImageUrl } from '@/lib/images'
 import type { ApiAsset, PhotoAsset } from '@/lib/types'
 
+function markerImage(src: string): HTMLElement {
+  const img = document.createElement('img')
+  img.src = src
+  img.style.cssText =
+    'width:44px;height:44px;object-fit:cover;border-radius:8px;border:2px solid white;box-shadow:0 1px 6px rgba(0,0,0,.5)'
+  return img
+}
+
+/** Leaflet interpreta las cadenas como HTML: los nombres se le pasan como nodo de texto. */
+function textNode(text: string): HTMLElement {
+  const span = document.createElement('span')
+  span.textContent = text
+  return span
+}
+
 export default function MapView() {
   const { filteredAssets, openViewer, mode, serviceToken } = useStore()
   const ref = useRef<HTMLDivElement>(null)
@@ -30,19 +45,19 @@ export default function MapView() {
     const bounds: L.LatLngExpression[] = []
     void (async () => {
       for (const a of withGps.slice(0, 600)) {
-        // Leaflet pinta el icono como HTML, sin cabeceras, así que la miniatura
+        // La imagen del icono se pide sin cabeceras, así que la miniatura
         // se descarga con el bearer antes de crear el marcador.
         const thumb = await loadImageUrl(a.thumbUrl, serviceToken)
         if (!alive) return
         const icon = L.divIcon({
           className: '',
-          html: `<img src="${thumb}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:2px solid white;box-shadow:0 1px 6px rgba(0,0,0,.5)" />`,
+          html: markerImage(thumb),
           iconSize: [48, 48],
           iconAnchor: [24, 24],
         })
         const marker = L.marker([a.lat!, a.lon!], { icon })
         marker.on('click', () => openViewer(withGps, withGps.indexOf(a)))
-        marker.bindTooltip(a.place ?? a.filename, { direction: 'top' })
+        marker.bindTooltip(textNode(a.place ?? a.filename), { direction: 'top' })
         layer.addLayer(marker)
         bounds.push([a.lat!, a.lon!])
       }
