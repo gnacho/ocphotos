@@ -213,4 +213,25 @@ describe('DuplicatesView', () => {
 
     expect((img.element as HTMLImageElement).style.opacity).toBe('0.15')
   })
+
+  it('updates the right group when two photos are archived in a row', async () => {
+    state.fetchDuplicates.mockResolvedValue({
+      groups: [
+        [photo(1), photo(2)],
+        [photo(3), photo(4)],
+        [photo(5), photo(6)]
+      ],
+      pending: 0
+    })
+    const wrapper = mountView()
+    await flush()
+
+    const buttons = wrapper.findAll('.dup-group').map((g) => g.find('.dup-arch'))
+    await Promise.all([buttons[0].trigger('click'), buttons[1].trigger('click')])
+    await flush()
+
+    expect(state.setArchived.mock.calls.map((c) => c[0])).toEqual([1, 3])
+    expect(wrapper.findAll('.dup-group')).toHaveLength(1)
+    expect(wrapper.findAll('.dup-cell')).toHaveLength(2)
+  })
 })

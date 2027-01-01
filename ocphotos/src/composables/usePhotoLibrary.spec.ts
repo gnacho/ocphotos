@@ -256,4 +256,53 @@ describe('usePhotoLibrary', () => {
 
     expect(fetchMock.mock.calls[0][0]).toBe('/ocphotos-api/api/folders?path=Fotos&space=k1')
   })
+
+  it('drops a page that was requested before the space changed', async () => {
+    const pending = new Map<string, (r: Response) => void>()
+    fetchMock.mockImplementation(
+      (url: string) =>
+        new Promise((resolve) => pending.set(url.includes('space=k1') ? 'k1' : 'all', resolve))
+    )
+    const lib = await load()
+    const first = lib.init()
+    const second = lib.setSpace('k1')
+    await vi.waitFor(() => expect(pending.has('k1')).toBe(true))
+    pending.get('k1')!(response({ assets: [asset({ id: 2 })] }))
+    await second
+    pending.get('all')!(response({ assets: [asset({ id: 1 })] }))
+    await first
+    expect(lib.photos.value.map((p) => p.id)).toEqual([2])
+    expect(lib.loading.value).toBe(false)
+  })
+
+  it('ignores the failure of a page that is no longer wanted', async () => {
+    let fail: (e: Error) => void = () => undefined
+    fetchMock.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)))
+    fetchMock.mockResolvedValue(response({ assets: [asset({ id: 2 })] }))
+    const lib = await load()
+    const first = lib.init()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await lib.jumpTo(1600000000)
+    fail(new Error('boom'))
+    await first
+    expect(lib.photos.value.map((p) => p.id)).toEqual([2])
+    expect(lib.error.value).toBeNull()
+  })
+
+  it('takes an archived photo out of the timeline', async () => {
+    fetchMock.mockResolvedValue(response({ assets: page(3) }))
+    const lib = await load()
+    await lib.init()
+    await lib.setArchived(2, true)
+    expect(lib.photos.value.map((p) => p.id)).toEqual([1, 3])
+  })
+
+  it('keeps the photo in the timeline when archiving fails', async () => {
+    fetchMock.mockResolvedValueOnce(response({ assets: page(3) }))
+    const lib = await load()
+    await lib.init()
+    fetchMock.mockResolvedValue(response({}, false, 500))
+    await expect(lib.setArchived(2, true)).rejects.toThrow()
+    expect(lib.photos.value).toHaveLength(3)
+  })
 })
